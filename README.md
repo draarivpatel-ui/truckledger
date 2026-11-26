@@ -21,8 +21,8 @@ Any static file server works. Opening `index.html` straight from disk does not, 
 - **Recipe cost per serving** is built from ingredients: amount per serving x cost per unit / usable yield. A pound of brisket at 50% yield costs twice its sticker price per edible pound.
 - **Card fees** are charged per order: a share of orders pay by card, and each card order pays a percentage plus a fixed fee (default 2.6% + `$0.10`). Per item that is `cardShare x (price x pct + fixed / itemsPerOrder)`, so per-item contribution x units always equals contribution per order x orders (a unit test checks this on every preset).
 - **Contribution margin** = price - recipe - packaging - card fee. **Food cost %** = recipe / price, flagged above the target (default 32%).
-- **Kasavana-Smith menu engineering matrix.** An item is high popularity when its share of units is at least 70% of an equal share (`units x n x 10 >= 7 x total`, compared in integers). It is high margin when its contribution is at least the unit-weighted average, compared at a hundredth of a cent so float noise cannot flip a class. The four classes are Star, Plowhorse, Puzzle and Dog. Classic Kasavana-Smith uses price minus food cost. A truck pays packaging and card fees on every sale, so this tool classifies on the fuller contribution and says so on screen.
-- **Infeasible is never a number.** A zero price, a zero or negative contribution, a 100% card fee or an empty forecast gives `n/a` (`n/d` in Spanish), never `Infinity`, `NaN` or a fake `$0.00`.
+- **Kasavana-Smith menu engineering matrix.** An item is high popularity when its share of units is at least 70% of an equal share (`units x n x 10 >= 7 x total`, compared in integers). It is high margin when its contribution is at least the unit-weighted average, compared exactly with rational arithmetic built from the input decimals, so float noise cannot flip a class. The four classes are Star, Plowhorse, Puzzle and Dog. Classic Kasavana-Smith uses price minus food cost. A truck pays packaging and card fees on every sale, so this tool classifies on the fuller contribution and says so on screen. When the menu's unit-weighted average contribution is zero or negative, the classes are withheld with an on-screen reason, because every item would otherwise count as high margin and a losing item could appear as a Star.
+- **Infeasible is never a number.** A zero price, a 100% card fee or an empty forecast never produces `Infinity`, `NaN` or a fake `$0.00`. Break-even is `n/a` whenever contribution per order is zero or negative, the matrix classes are withheld when the average contribution is zero or negative, and the menu table still shows the true contribution, even when it is a loss.
 
 ### 2. Break-even and the cash-flow stress test
 
@@ -113,7 +113,7 @@ The browser audit:
 
 | Count | Value |
 | --- | --- |
-| Unit tests | 101 |
+| Unit tests | 103 |
 | Unit test files | 6 |
 | Browser audit checks | 234 |
 

@@ -302,6 +302,8 @@ const ROWS = [
   ['ch.matrix.x', 'Menu mix (share of units)', 'Mezcla del menú (parte de unidades)'],
   ['ch.matrix.y', 'Contribution per item', 'Contribución por artículo'],
   ['ch.matrix.empty', 'Add units to the forecast to place items.', 'Agregue unidades al pronóstico para ubicar artículos.'],
+  ['ch.matrix.withheld', 'No positive contribution to plot.', 'Sin contribución positiva.'],
+  ['matrix.withheldNote', 'Average contribution is zero or negative, so the four classes are withheld. Fix prices or costs first.', 'La contribución promedio es cero o negativa, así que las cuatro clases no se muestran. Corrija precios o costos primero.'],
   ['ch.cash.title', 'Running cash by shift', 'Caja acumulada por turno'],
   ['ch.cash.desc', 'Bars show closing cash after each shift. Short lines mark the lowest point, before that shift\'s sales came in.', 'Las barras muestran la caja al cierre de cada turno. Las líneas cortas marcan el punto más bajo, antes de las ventas del turno.'],
   ['ch.cash.x', 'Shift', 'Turno'],

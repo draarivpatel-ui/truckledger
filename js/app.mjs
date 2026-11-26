@@ -234,7 +234,7 @@ function renderMenuOutputs(a) {
   });
   const mo = $('#matrix-out');
   if (mo) {
-    mo.innerHTML = matrixChart(matrixArgs(a, 'matrix-svg')) + (a.menu.avgCM !== null ? `<p class="note">${esc(t('matrix.thr', { p: fmtPct(a.menu.popThresholdPct, 1), m: fmtMoney(a.menu.avgCM) }))}</p>` : '')
+    mo.innerHTML = matrixChart(matrixArgs(a, 'matrix-svg')) + (a.menu.matrixWithheld ? `<p class="note">${esc(t('matrix.withheldNote'))}</p>` : a.menu.avgCM !== null ? `<p class="note">${esc(t('matrix.thr', { p: fmtPct(a.menu.popThresholdPct, 1), m: fmtMoney(a.menu.avgCM) }))}</p>` : '')
       + `<ol class="legend">${a.menu.rows.map((r, i) => `<li><span class="num">${i + 1}</span> ${esc(rowName(state.menu.items[i], t, 'row.item', i))} ${classBadge(r.cls)}</li>`).join('')}</ol>`;
   }
 }
@@ -245,7 +245,7 @@ function matrixArgs(a, id) {
     points: a.menu.rows.map((r, i) => ({ x: r.mixPct, y: r.cm, n: i + 1, cls: r.cls })),
     popThreshold: a.menu.popThresholdPct,
     avgCM: a.menu.avgCM,
-    labels: { title: t('ch.matrix.title'), desc: t('ch.matrix.desc'), x: t('ch.matrix.x'), y: t('ch.matrix.y'), empty: t('ch.matrix.empty'), star: t('class.star'), plowhorse: t('class.plowhorse'), puzzle: t('class.puzzle'), dog: t('class.dog') }
+    labels: { title: t('ch.matrix.title'), desc: t('ch.matrix.desc'), x: t('ch.matrix.x'), y: t('ch.matrix.y'), empty: t(a.menu.matrixWithheld ? 'ch.matrix.withheld' : 'ch.matrix.empty'), star: t('class.star'), plowhorse: t('class.plowhorse'), puzzle: t('class.puzzle'), dog: t('class.dog') }
   };
 }
 

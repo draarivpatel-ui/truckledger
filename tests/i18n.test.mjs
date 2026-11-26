@@ -65,6 +65,13 @@ test('placeholders are filled and unknown ones are left visible, never "undefine
   assert.equal(makeT('xx')('shift.n', { n: 1 }), 'Shift 1');
 });
 
+test('the withheld-matrix chart label fits the 640 px chart in both languages', () => {
+  for (const lang of ['en', 'es']) {
+    const n = Array.from(DICT[lang]['ch.matrix.withheld']).length;
+    assert.ok(n <= 48, `${lang}:${n}`);
+  }
+});
+
 test('no string uses an em dash or en dash', () => {
   const bad = [];
   for (const lang of ['en', 'es']) for (const [k, v] of Object.entries(DICT[lang])) if (/[\u2013\u2014]/.test(v)) bad.push(`${lang}:${k}`);

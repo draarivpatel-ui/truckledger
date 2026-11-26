@@ -74,6 +74,25 @@ test('no units sold: classes, average CM and contribution per order are null', (
   assert.equal(m.rows[0].mixPct, null);
 });
 
+test('a menu whose average contribution is zero or negative withholds the four classes', () => {
+  // One zero-price item: CM is a true -1.20, but a negative-average menu must never be a Star.
+  const loss = analyzeMenu(menuOf([item(0, 0.2, 5, [ing(1, 1)])]));
+  assert.equal(loss.avgCM, -1.2);
+  assert.equal(loss.matrixWithheld, true);
+  assert.equal(loss.rows[0].cls, null);
+  assert.equal(loss.rows[0].highPop, null);
+  assert.equal(loss.rows[0].highMargin, null);
+  // A 100% card fee drives the only item to exactly zero contribution.
+  const zero = analyzeMenu(menuOf([item(10, 0, 5, [ing(0, 1)])], { cardPct: 100, cardShare: 100 }));
+  assert.equal(zero.avgCM, 0);
+  assert.equal(zero.matrixWithheld, true);
+  assert.equal(zero.rows[0].cls, null);
+  // A profitable menu still classifies every item.
+  const profit = analyzeMenu(menuOf([item(10, 0, 50, [ing(2, 1)])]));
+  assert.equal(profit.matrixWithheld, false);
+  assert.equal(profit.rows[0].cls, 'star');
+});
+
 test('empty menu is handled without throwing', () => {
   const m = analyzeMenu(menuOf([]));
   assert.equal(m.n, 0);

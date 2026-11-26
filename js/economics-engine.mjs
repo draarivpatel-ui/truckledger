@@ -111,7 +111,11 @@ export function analyzeMenu(menu) {
   }
   // Popularity threshold as a share of units: (1 / n) * 70%.
   const popThresholdPct = n > 0 ? (100 / n) * KS_POPULARITY_FACTOR : null;
-  if (avgCMR !== null) {
+  // The four quadrants only mean something when the menu earns a positive average contribution.
+  // With a zero or negative average every item is "at or above average", which would label a
+  // losing item a Star, so the classes are withheld and the page says why.
+  const matrixWithheld = avgCMR !== null && avgCMR.n <= 0n;
+  if (avgCMR !== null && !matrixWithheld) {
     for (const r of rows) {
       // units / total >= 0.7 / n  <=>  units * n * 10 >= 7 * total (exact for whole units)
       r.highPop = r.units * n * 10 >= 7 * totalUnits;
@@ -143,7 +147,8 @@ export function analyzeMenu(menu) {
     revenuePerOrder: revenuePerOrderR === null ? null : rNumber(revenuePerOrderR),
     revenue,
     contribution: contributionR === null ? null : rNumber(contributionR),
-    foodCostPct: recipeTotal !== null && revenue > 0 ? (recipeTotal / revenue) * 100 : null
+    foodCostPct: recipeTotal !== null && revenue > 0 ? (recipeTotal / revenue) * 100 : null,
+    matrixWithheld
   };
   hidden(out, 'orderCMExact', orderCMR);
   return out;
