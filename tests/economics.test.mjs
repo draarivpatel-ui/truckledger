@@ -103,11 +103,21 @@ test('break-even orders: exact cover is not rounded up, a cent more needs one mo
   assert.equal(breakEvenOrders(0, 5), 0);
 });
 
-test('break-even is null (infeasible) for zero, negative or missing contribution', () => {
+test('break-even is null (infeasible) for zero, negative or missing contribution, never for a positive fraction of a cent', () => {
   assert.equal(breakEvenOrders(100, 0), null);
   assert.equal(breakEvenOrders(100, -2), null);
   assert.equal(breakEvenOrders(100, null), null);
-  assert.equal(breakEvenOrders(100, 0.00004), null); // below a hundredth of a cent
+  assert.equal(breakEvenOrders(100, 0.00004), 2500000);
+});
+
+test('break-even uses the unrounded exact contribution: Sol regression fixture needs 2218 orders', () => {
+  const menu = menuOf([item(0.01, 0, 1, [])], { cardPct: 95.49, cardFixed: 0, cardShare: 100, itemsPerOrder: 1 });
+  const s = analyzeShift(menu, shiftOf({ permit: 1 }));
+  assert.ok(Math.abs(s.menu.orderCM - 0.000451) < 1e-12, `raw contribution ${s.menu.orderCM}`);
+  assert.equal(s.breakEven, 2218);
+  assert.equal(breakEvenOrders(1, 0.000451), 2218);
+  assert.ok(2218 * 0.000451 >= 1);
+  assert.ok(2217 * 0.000451 < 1);
 });
 
 test('a 100% card fee makes break-even infeasible instead of a huge number', () => {

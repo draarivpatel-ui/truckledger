@@ -113,9 +113,9 @@ The browser audit:
 
 | Count | Value |
 | --- | --- |
-| Unit tests | 96 |
+| Unit tests | 101 |
 | Unit test files | 6 |
-| Browser audit checks | 226 |
+| Browser audit checks | 234 |
 
 `tests/readme-count.test.mjs` checks the first two rows against a real TAP run, and the browser audit checks the third.
 

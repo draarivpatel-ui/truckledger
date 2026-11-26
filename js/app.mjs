@@ -40,6 +40,7 @@ function scheduleHash() {
 
 // ---------- field templates ----------
 function inputValue(node, v) {
+  if (v === null && node.nullable) return '';
   if (node.t === 'num') return plainDecimal(v, node.d);
   return String(v);
 }
@@ -167,6 +168,8 @@ function safetyPanel() {
       ${labelField('safety.cook', i, 'f.holdName', 'row.cook')}
       ${selectField(`safety.cook.${i}.cat`, 'f.cookCat', opts(COOK_CATS, 'cook'))}
       ${numField(`safety.cook.${i}.temp`, 'f.temp')}
+      ${numField(`safety.cook.${i}.holdSec`, 'f.holdSec')}
+      ${numField(`safety.cook.${i}.reheatMin`, 'f.reheatMin')}
       <p class="status-pill" data-calc="cook-${i}"></p>
       ${rmButton('safety.cook', i, rowName(c, t, 'row.cook', i))}
     </li>`).join('');
@@ -191,7 +194,8 @@ const PANELS = { menu: menuPanel, shift: shiftPanel, waste: wastePanel, safety: 
 
 // ---------- outputs ----------
 const C = (cell) => esc(cellScreen(cell, t));
-const pill = (ok, text) => `<span class="pill ${ok ? 'pill-ok' : 'pill-bad'}">${esc(ok ? t('st.pass') : t('st.fail'))}</span> ${esc(text)}`;
+const pillState = (state, text) => `<span class="pill ${state === 'pass' ? 'pill-ok' : state === 'pending' ? 'pill-pending' : 'pill-bad'}">${esc(t(state === 'pass' ? 'st.pass' : state === 'pending' ? 'st.pending' : 'st.fail'))}</span> ${esc(text)}`;
+const pill = (ok, text) => pillState(ok ? 'pass' : 'fail', text);
 
 function kpis(a) {
   const tile = (labelKey, value, tone = '') => `<div class="kpi ${tone}"><p class="kpi-label">${esc(t(labelKey))}</p><p class="kpi-value">${value}</p></div>`;
@@ -286,6 +290,7 @@ function wasteMessage(a) {
     const co2 = w.co2eKg === null ? t('waste.co2none') : t('waste.co2', { co2: fmtNum(w.co2eKg, 1) });
     parts.push(`<p class="alert ${w.savedCost !== null && w.savedLb !== null ? 'alert-ok' : 'alert-warn'}" id="waste-alert">${esc(msg)} ${esc(co2)}</p>`);
   }
+  parts.push(`<p class="note waste-account">${esc(t('waste.accounting', { discard: fmtNum(w.reducedDiscardLb, 1), prod: fmtNum(w.avoidedProductionLb, 1) }))}</p>`);
   const over = w.lines.map((l, i) => (l.singleOverHold ? rowName(state.waste.lines[i], t, 'row.line', i) : null)).filter(Boolean);
   if (over.length) parts.push(`<p class="alert alert-warn">${esc(t('waste.overHold', { list: over.join(', ') }))}</p>`);
   const over2 = w.lines.map((l, i) => (l.twoOverHold ? rowName(state.waste.lines[i], t, 'row.line', i) : null)).filter(Boolean);
@@ -306,23 +311,26 @@ function renderSafetyOutputs(a) {
   const sf = a.safety;
   sf.holding.forEach((h, i) => {
     const el = $(`[data-calc="hold-${i}"]`);
-    if (el) el.innerHTML = pill(h.pass, `${t('col.limit')} ${state.safety.holding[i].mode === 'cold' ? '≤' : '≥'} ${h.limit} °F${h.danger ? `, ${t('dz')}` : ''}`);
+    const detail = h.status === 'pending' ? t('st.incomplete') : `${t('col.limit')} ${state.safety.holding[i].mode === 'cold' ? '≤' : '≥'} ${h.limit} °F${h.danger ? `, ${t('dz')}` : ''}`;
+    if (el) el.innerHTML = pillState(h.status, detail);
   });
   sf.cooling.forEach((c, i) => {
     const el = $(`[data-calc="cool-${i}"]`);
     if (!el) return;
-    if (!c.valid) el.innerHTML = pill(false, t('cool.v.invalid'));
-    else if (c.violation) el.innerHTML = pill(false, t(`cool.v.${c.violation}`));
-    else el.innerHTML = pill(true, t('cool.allow', { u: c.stage2Minutes, a: c.stage2Allowance }));
+    if (c.status === 'pending') el.innerHTML = pillState('pending', t('cool.v.pending'));
+    else if (!c.valid) el.innerHTML = pillState('fail', t('cool.v.invalid'));
+    else if (c.violation) el.innerHTML = pillState('fail', t(`cool.v.${c.violation}`));
+    else el.innerHTML = pillState('pass', t('cool.allow', { u: c.stage2Minutes, a: c.stage2Allowance }));
   });
   sf.cook.forEach((c, i) => {
     const el = $(`[data-calc="cook-${i}"]`);
-    if (el) el.innerHTML = pill(c.pass, `${t('col.limit')} ≥ ${c.limit} °F (${c.section})`);
+    const detail = c.status === 'pending' ? `${t('st.incomplete')}: ${t('col.limit')} ≥ ${c.limit} °F (${c.section})` : `${t('col.limit')} ≥ ${c.limit} °F (${c.section})`;
+    if (el) el.innerHTML = pillState(c.status, detail);
   });
   const tank = $('[data-calc="tank"]');
-  if (tank) tank.innerHTML = sf.tanks.valid ? pill(sf.tanks.pass, `${t('tank.title')}: ${t('tank.need', { g: fmtNum(sf.tanks.required, 2) })}`) : pill(false, t('tank.invalid'));
+  if (tank) tank.innerHTML = sf.tanks.status === 'pending' ? pillState('pending', `${t('tank.title')}: ${t('st.incomplete')}`) : sf.tanks.valid ? pillState(sf.tanks.status, `${t('tank.title')}: ${t('tank.need', { g: fmtNum(sf.tanks.required, 2) })}`) : pillState('fail', t('tank.invalid'));
   const hw = $('[data-calc="handwash"]');
-  if (hw) hw.innerHTML = pill(sf.handwash.pass, `${t('hw.title')}: ≥ ${sf.handwash.limit} °F (5-202.12)`);
+  if (hw) hw.innerHTML = pillState(sf.handwash.status, sf.handwash.status === 'pending' ? `${t('hw.title')}: ${t('st.incomplete')}` : `${t('hw.title')}: ≥ ${sf.handwash.limit} °F (5-202.12)`);
   const sum = $('#safety-summary');
   if (sum) sum.innerHTML = sf.ready ? `<p class="alert alert-ok">${esc(t('sf.ready'))}</p>` : `<p class="alert alert-bad">${esc(t('sf.fails', { n: sf.fails }))}</p>`;
 }
@@ -339,15 +347,31 @@ function renderPrint(a, report) {
   // 48-character name can never push the sheet onto a second page.
   const ptable = (head, rows, cls = '') => `<table class="${cls}"><thead><tr>${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row"><span class="clamp">${typeof c === 'string' ? esc(c) : C(c)}</span></th>` : (typeof c === 'string' ? `<td class="txt">${esc(c)}</td>` : `<td>${C(c)}</td>`))).join('')}</tr>`).join('')}</tbody></table>`;
   const safety = sec('safety').rows;
-  const fails = safety.filter((r) => r[4] !== t('st.pass'));
-  const passes = safety.filter((r) => r[4] === t('st.pass'));
+  const tokenFor = (status) => t(status === 'pass' ? 'ps.passToken' : status === 'pending' ? 'ps.pendingToken' : 'ps.failToken');
+  const numOrNa = (v, d = 1) => v === null || v === undefined ? t('na') : fmtNum(v, d);
+  const shortName = (name) => {
+    const chars = Array.from(name);
+    return chars.length > 18 ? `${chars.slice(0, 15).join('')}...` : name;
+  };
+  const printSafety = [];
+  const addSafety = (kind, name, reading, status) => printSafety.push({ kind, name, reading, status, token: tokenFor(status) });
+  state.safety.holding.forEach((h, i) => addSafety(t('ps.kind.holding', { n: i + 1 }), rowName(h, t, 'row.hold', i), `${numOrNa(h.temp, 1)} °F`, a.safety.holding[i].status));
+  state.safety.cooling.forEach((c, i) => addSafety(t('ps.kind.cooling', { n: i + 1 }), rowName(c, t, 'row.cool', i), `${numOrNa(c.m70, 0)}/${numOrNa(c.m41, 0)} min`, a.safety.cooling[i].status));
+  state.safety.cook.forEach((c, i) => {
+    const base = `${numOrNa(c.temp, 1)} °F, ${numOrNa(c.holdSec, 0)} s`;
+    addSafety(t('ps.kind.cook', { n: i + 1 }), rowName(c, t, 'row.cook', i), c.cat === 'reheat' ? `${base}, ${numOrNa(c.reheatMin, 0)} min` : base, a.safety.cook[i].status);
+  });
+  addSafety(t('ps.kind.tank'), t('tank.title'), `${numOrNa(state.safety.fresh, 2)}/${numOrNa(state.safety.grey, 2)} gal`, a.safety.tanks.status);
+  addSafety(t('ps.kind.handwash'), t('hw.title'), `${numOrNa(state.safety.handwash, 1)} °F`, a.safety.handwash.status);
+  CHECKLIST.forEach((c, i) => addSafety(t('ps.kind.check', { n: i + 1 }), t(`chk.${c.id}`), state.safety.checks[c.id] ? t('chk.done') : t('chk.missing'), state.safety.checks[c.id] ? 'pass' : 'fail'));
+  const fails = printSafety.filter((r) => r.status !== 'pass');
+  const passes = printSafety.filter((r) => r.status === 'pass');
   // Dense mode (clamped names and alerts) only for sheets that would not fit otherwise: full lists
   // or very long names. Preset sheets print every word.
   const names = [['menu.items', 'row.item'], ['waste.lines', 'row.line'], ['safety.holding', 'row.hold'], ['safety.cooling', 'row.cool'], ['safety.cook', 'row.cook']].flatMap(([p, k]) => getIn(p).map((r, i) => rowName(r, t, k, i)));
   const sheetDense = state.menu.items.length > 6 || state.shift.shifts.length > 7 || state.waste.lines.length > 5 || safety.length > 24 || names.some((n) => Array.from(n).length > 40);
   sheet.className = `print-sheet${sheetDense ? ' dense' : ''}`;
-  const dense = sheetDense && safety.length > 20 ? ' ps-dense' : '';
-  const item = (r) => `<li class="clamp"><span class="ps-st">${esc(r[4])}</span> ${esc(r[0])}${r[1] ? `: ${esc(r[1])}` : ''}</li>`;
+  const item = (r) => `<li class="ps-check ps-${r.status}"><span class="ps-code">${esc(r.kind)}</span><span class="ps-name">${esc(shortName(r.name))}</span><span class="ps-reading">${esc(r.reading)}</span><span class="ps-token">${esc(r.token)}</span></li>`;
   sheet.innerHTML = `<header class="ps-head"><h1 id="ps-title">${esc(t('ps.title'))}</h1>
       <p class="ps-meta"><span>${esc(t('csv.truck'))}: ${esc(report.truck)}</span><span>${esc(t('csv.preset'))}: ${esc(t(`preset.${state.preset}`))}</span></p></header>
     <dl class="ps-kpis">${k('kpi.overhead', money(a.shift.overhead.total))}${k('kpi.orderCM', money(a.menu.orderCM))}${k('kpi.breakEven', int(a.shift.breakEven))}${k('kpi.forecastOrders', dec(a.menu.ordersPerShift, 1))}${k('kpi.foodCost', pct(a.menu.foodCostPct))}${k('kpi.minCash', money(a.stress.minCash))}${k('kpi.wasteSaved', money(a.waste.savedCost))}${k('kpi.co2', dec(a.waste.co2eKg, 1))}</dl>
@@ -360,9 +384,11 @@ function renderPrint(a, report) {
       <div class="ps-col">
         <figure class="ps-fig">${matrixChart(matrixArgs(a, 'print-matrix'))}</figure>
         <h2>${esc(t('csv.waste'))}</h2>${ptable([t('col.perishable'), t('col.singleLeft'), t('col.twoLeft'), t('col.netSpoil')], wasteRows)}${wasteMessage(a).replace(' id="waste-alert"', '')}
+      </div>
+      <div class="ps-safety-wrap">
         <h2>${esc(t('csv.safety'))}</h2>
-        <p class="ps-sub">${esc(t('ps.safetyFails'))} (${fails.length})</p><ul class="ps-safety${dense}">${fails.map(item).join('')}</ul>
-        <p class="ps-sub">${esc(t('ps.safetyPass'))} (${passes.length})</p><ul class="ps-safety ps-pass${dense}">${passes.map(item).join('')}</ul>
+        <p class="ps-sub">${esc(t('ps.safetyFails'))} (${fails.length})</p><ul class="ps-safety">${fails.map(item).join('')}</ul>
+        <p class="ps-sub">${esc(t('ps.safetyPass'))} (${passes.length})</p><ul class="ps-safety ps-pass">${passes.map(item).join('')}</ul>
       </div>
     </div>
     <footer class="ps-foot"><p>${esc(t('disclaimer'))}</p><p>${esc(t('waste.basis'))}</p><p class="ps-source">${esc(a.synthetic ? t('foot.synthetic') : t('foot.user'))}</p><p>${esc(t('ps.signature'))}: ____________________</p></footer>`;
@@ -400,6 +426,7 @@ function renderStatic() {
   name.value = state.name;
   name.placeholder = t(`preset.${state.preset}`);
   syncTabs();
+  renderStatus();
 }
 
 function syncTabs() {
@@ -443,10 +470,23 @@ function onInput(e) {
   const kind = el.dataset.kind;
   if (kind === 'num') {
     const node = ruleAt(path);
-    const r = parseDecimal(el.value.trim(), numberRule(node));
-    if (!r.ok) { showError(el, r.code, node); return; }
-    clearError(el);
-    setIn(path, r.value);
+    if (el.value === '' && node.nullable) {
+      clearError(el);
+      setIn(path, null);
+    } else {
+      const r = parseDecimal(el.value, numberRule(node));
+      if (!r.ok) {
+        showError(el, r.code, node);
+        if (path.startsWith('safety.') && node.nullable) {
+          setIn(path, null);
+          updateOutputs();
+          scheduleHash();
+        }
+        return;
+      }
+      clearError(el);
+      setIn(path, r.value);
+    }
   } else if (kind === 'label' || kind === 'name') {
     const clean = cleanText(el.value);
     if (clean !== el.value) el.value = clean;
@@ -474,9 +514,9 @@ function newRow(listPath) {
     'menu.items': { key: '', label: '', price: 5, pack: 0.2, units: 20, ingredients: [{ key: '', label: '', cost: 1, unit: 'lb', qty: 0.25, yieldPct: 100 }] },
     'shift.shifts': { kind: 'normal', pct: 100 },
     'waste.lines': { key: '', label: '', servings: 50, portionOz: 2, costPerLb: 2, holdHours: 4, cat: 'nonmeat' },
-    'safety.holding': { key: '', label: '', mode: 'cold', temp: 38 },
-    'safety.cooling': { key: '', label: '', m70: 90, m41: 300 },
-    'safety.cook': { key: '', label: '', cat: 'intact', temp: 150 }
+    'safety.holding': { key: '', label: '', mode: 'cold', temp: null },
+    'safety.cooling': { key: '', label: '', m70: null, m41: null },
+    'safety.cook': { key: '', label: '', cat: 'intact', temp: null, holdSec: null, reheatMin: null }
   }[listPath];
 }
 
@@ -532,7 +572,18 @@ function download(name, type, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function status(msg) { $('#status').textContent = msg; }
+let statusMessage = null;
+function status(key, vars = {}) {
+  statusMessage = { key, vars };
+  renderStatus();
+}
+function renderStatus() {
+  const el = $('#status');
+  if (!el) return;
+  if (!statusMessage) { el.textContent = ''; return; }
+  const vars = Object.fromEntries(Object.entries(statusMessage.vars).map(([k, v]) => [k, v && typeof v === 'object' && v.key ? `${t(v.key)}${v.detail ? ` (${v.detail})` : ''}` : v]));
+  el.textContent = t(statusMessage.key, vars);
+}
 
 async function importFile(file) {
   try {
@@ -541,10 +592,10 @@ async function importFile(file) {
     state = next;
     renderAll();
     scheduleHash();
-    status(t('imp.done'));
+    status('imp.done');
   } catch (e) {
     const code = e instanceof ImportError ? e.code : 'imp.json';
-    status(t('imp.refused', { reason: `${t(code)}${e.detail ? ` (${e.detail})` : ''}` }));
+    status('imp.refused', { reason: { key: code, detail: e.detail } });
   }
 }
 
@@ -591,8 +642,8 @@ function bind() {
     scheduleHash();
   });
   for (const b of $$('.seg-btn')) b.addEventListener('click', () => { state.lang = b.dataset.lang; renderAll(); scheduleHash(); });
-  $('#btn-csv').addEventListener('click', () => { download(`truckledger-${state.preset}-${state.lang}.csv`, 'text/csv;charset=utf-8', toCSV(state, t)); status(t('status.csv')); });
-  $('#btn-json').addEventListener('click', () => { download('truckledger-scenario.json', 'application/json', exportScenario(state)); status(t('status.json')); });
+  $('#btn-csv').addEventListener('click', () => { download(`truckledger-${state.preset}-${state.lang}.csv`, 'text/csv;charset=utf-8', toCSV(state, t)); status('status.csv'); });
+  $('#btn-json').addEventListener('click', () => { download('truckledger-scenario.json', 'application/json', exportScenario(state)); status('status.json'); });
   $('#btn-import').addEventListener('click', () => $('#import-file').click());
   $('#import-file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) await importFile(f); e.target.value = ''; });
   $('#btn-print').addEventListener('click', () => window.print());

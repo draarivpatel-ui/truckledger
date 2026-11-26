@@ -10,7 +10,7 @@
 // Chrome runs with a brand-new empty profile made by mkdtempSync inside the real OS temp dir.
 // It is closed with Browser.close and the whole temp dir is deleted in finally and on SIGINT or
 // SIGTERM. No browser profile, cookie store or Local State is ever read or copied.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -91,6 +91,17 @@ class CDP {
     if (r.exceptionDetails) throw new Error(`eval failed: ${r.exceptionDetails.text} ${r.exceptionDetails.exception?.description || ''}`.slice(0, 600));
     return r.result.value;
   }
+}
+
+function extractPdfText(buf, label) {
+  const safe = label.replace(/[^a-z0-9]+/gi, '-');
+  const pdfPath = path.join(fixtureDir, `emitted-${safe}.pdf`);
+  fs.writeFileSync(pdfPath, buf);
+  const direct = spawnSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+  if (!direct.error && direct.status === 0 && direct.stdout.trim()) return direct.stdout;
+  const py = "import sys;from pypdf import PdfReader;print(''.join((p.extract_text() or '')+'\\n' for p in PdfReader(sys.argv[1]).pages))";
+  const indirect = spawnSync('python3', ['-c', py, pdfPath], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+  return !indirect.error && indirect.status === 0 ? indirect.stdout : '';
 }
 
 // ---------- in-page probes ----------
@@ -405,6 +416,16 @@ async function main() {
     check(`320x568 Spanish: ${tabSteps} Tab stops are each on screen, uncovered and show a focus ring`, tabFails.length === 0, tabFails.slice(0, 5).join('; '));
     await viewport(1440, 900);
 
+    // ---------- 2b. language switcher focus ring at 390px ----------
+    await viewport(390, 844, true);
+    await load(hashOf('taco'));
+    await cdp.eval('document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0)');
+    for (let i = 0; i < 3; i += 1) await key('Tab');
+    const langFocus = await cdp.eval(FOCUS_PROBE);
+    const langParent = await cdp.eval(`(() => { const b=document.querySelector('.seg-btn[data-lang="en"]'); const cs=getComputedStyle(b.parentElement); return { active: document.activeElement === b, overflow: cs.overflow + '/' + cs.overflowX + '/' + cs.overflowY }; })()`);
+    check('390px keyboard focus on EN is unclipped: parent overflow is visible and the blue ring is complete', langFocus.ok && langFocus.ring && langParent.active && !langParent.overflow.includes('hidden'), JSON.stringify({ langFocus, langParent }));
+    await viewport(1440, 900);
+
     // ---------- 3. skip link keeps the saved hash ----------
     const skipHash = hashOf('bbq', (s) => { s.tab = 'waste'; s.name = 'Skip test'; });
     await load(skipHash);
@@ -504,6 +525,45 @@ async function main() {
       check(`typed boundary: ${label}`, failed && stage && passed, await text(pillSel));
     }
 
+    // ---------- 6d. unmeasured, reheating and invalid safety readings ----------
+    await load(hashOf('taco', (s) => { s.tab = 'safety'; }));
+    await click('[data-action="add"][data-list="safety.holding"]', 'add holding reading');
+    await click('[data-action="add"][data-list="safety.cooling"]', 'add cooling log');
+    await click('[data-action="add"][data-list="safety.cook"]', 'add cook check');
+    const newBlank = await cdp.eval(`({
+      hold: document.getElementById('f-safety-holding-4-temp')?.value,
+      cool70: document.getElementById('f-safety-cooling-1-m70')?.value,
+      cool41: document.getElementById('f-safety-cooling-1-m41')?.value,
+      cookTemp: document.getElementById('f-safety-cook-3-temp')?.value,
+      cookSec: document.getElementById('f-safety-cook-3-holdSec')?.value,
+      cookMin: document.getElementById('f-safety-cook-3-reheatMin')?.value
+    })`);
+    const newPending = [(await text('[data-calc="hold-4"]')), (await text('[data-calc="cool-1"]')), (await text('[data-calc="cook-3"]'))].every((x) => x.trim().startsWith(DICT.en['st.pending']));
+    check('new holding, cooling and cook rows start blank and pending, never pre-filled as passing', Object.values(newBlank).every((v) => v === '') && newPending, JSON.stringify(newBlank));
+
+    await type('#f-safety-cook-2-temp', '165');
+    await type('#f-safety-cook-2-holdSec', '15');
+    await type('#f-safety-cook-2-reheatMin', '120');
+    const reheatReady = (await text('[data-calc="cook-2"]')).trim().startsWith(DICT.en['st.pass']);
+    await type('#f-safety-cook-2-holdSec', '14');
+    const shortHoldFails = (await text('[data-calc="cook-2"]')).trim().startsWith(DICT.en['st.fail']);
+    await type('#f-safety-cook-2-holdSec', '15');
+    await type('#f-safety-cook-2-reheatMin', '121');
+    const longReheatFails = (await text('[data-calc="cook-2"]')).trim().startsWith(DICT.en['st.fail']);
+    await type('#f-safety-cook-2-reheatMin', '120');
+    await type('#f-safety-cook-2-temp', '164.9');
+    const coolReheatFails = (await text('[data-calc="cook-2"]')).trim().startsWith(DICT.en['st.fail']);
+    await type('#f-safety-cook-2-temp', '165');
+    const reheatPasses = (await text('[data-calc="cook-2"]')).trim().startsWith(DICT.en['st.pass']);
+    check('reheating requires 165 F, 15 seconds and no more than 120 minutes in the live UI', reheatReady && shortHoldFails && longReheatFails && coolReheatFails && reheatPasses);
+
+    await type('#f-safety-cook-2-temp', '164.99');
+    const invalidState = await cdp.eval('window.TruckLedger.state.safety.cook[2].temp');
+    const invalidPill = await text('[data-calc="cook-2"]');
+    check('invalid 164.99 immediately clears the green Pass badge and makes the row pending', (await attr('#f-safety-cook-2-temp', 'aria-invalid')) === 'true' && invalidState === null && invalidPill.trim().startsWith(DICT.en['st.pending']) && !invalidPill.trim().startsWith(DICT.en['st.pass']), invalidPill);
+    await type('#f-safety-cook-2-temp', ' 165');
+    check('a leading space is invalid in the UI exactly as in the hash parser, and keeps the reading pending', (await attr('#f-safety-cook-2-temp', 'aria-invalid')) === 'true' && (await cdp.eval('window.TruckLedger.state.safety.cook[2].temp')) === null && (await text('[data-calc="cook-2"]')).trim().startsWith(DICT.en['st.pending']));
+
     // ---------- 7. URL reload round trip and emoji name ----------
     await load(hashOf('coffee'));
     const truck = `${'x'.repeat(47)}\u{1F69A}`;
@@ -558,6 +618,15 @@ async function main() {
     let parsed = null;
     try { parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); } catch { parsed = null; }
     check('scenario JSON downloads and parses with the edited names', parsed && parsed.format === 'truckledger-scenario' && parsed.state.menu.items[1].label === '@SUM(A1)\u{1F525}');
+
+    await load(hashOf('taco'));
+    await click('#btn-json', 'JSON export for language status');
+    const statusEn = await text('#status');
+    await click('.seg-btn[data-lang="es"]', 'ES after JSON export');
+    const statusEs = await text('#status');
+    await click('.seg-btn[data-lang="en"]', 'EN after JSON export');
+    const statusBack = await text('#status');
+    check('export status is stored as an i18n key and retranslates on EN/ES toggle', statusEn === DICT.en['status.json'] && statusEs === DICT.es['status.json'] && statusBack === DICT.en['status.json'], `${statusEn} / ${statusEs}`);
 
     // ---------- 10. JSON import: hostile then valid ----------
     await load(hashOf('coffee', (s) => { s.lang = 'es'; }));
@@ -627,6 +696,11 @@ async function main() {
         const leaks = await cdp.eval(ES_LEAKS(enOnly));
         check(`print ${label}: no English text on the Spanish sheet`, leaks.length === 0, leaks.join(' | '));
       }
+      const safetyProbes = synthetic ? [] : await cdp.eval(`[...document.querySelectorAll('#print-sheet .ps-check')].map((li) => ({
+        pending: li.classList.contains('ps-pending'), fail: li.classList.contains('ps-fail'),
+        code: li.querySelector('.ps-code')?.textContent || '', name: li.querySelector('.ps-name')?.textContent || '',
+        reading: li.querySelector('.ps-reading')?.textContent || '', token: li.querySelector('.ps-token')?.textContent || ''
+      }))`);
       await cdp.send('Emulation.setEmulatedMedia', { media: '' });
       const pdf = await cdp.send('Page.printToPDF', { paperWidth: 8.5, paperHeight: 11, preferCSSPageSize: true, printBackground: true, generateTaggedPDF: true });
       const buf = Buffer.from(pdf.data, 'base64');
@@ -635,6 +709,19 @@ async function main() {
       const pages = (pdfText.match(/\/Type\s*\/Page(?!s)/g) || []).length;
       pdfPages[label] = pages;
       check(`print ${label}: PDF is exactly 1 tagged US Letter page`, pages === 1 && pdfText.includes('/StructTreeRoot') && /\/MediaBox\s*\[\s*0 0 612 792\s*\]/.test(pdfText), `${pages} pages`);
+      if (!synthetic) {
+        const emitted = extractPdfText(buf, label);
+        const lines = emitted.split(/[\r\n\f]+/);
+        const compact = (x) => String(x).normalize('NFKC').replace(/\s+/g, '');
+        const whole = compact(emitted);
+        const missing = [];
+        for (const row of safetyProbes.filter((r) => r.fail || r.pending)) {
+          const pieces = [row.code, row.name, row.reading, row.token].map(compact).filter(Boolean);
+          if (!pieces.every((piece) => whole.includes(piece))) missing.push(`${row.code}:${row.reading}`);
+        }
+        const bare = lines.filter((line) => /^\s*(Fix|Corregir)\s*[.…]*\s*$/.test(line));
+        check(`print ${label}: emitted PDF text keeps every failed safety item name, reading and status`, emitted.trim().length > 500 && missing.length === 0 && bare.length === 0, `missing ${missing.slice(0, 6).join('|')} bare ${bare.length} chars ${emitted.length}`);
+      }
     }
     const onePage = Object.values(pdfPages).filter((n) => n === 1).length;
     check(`${onePage}/${printCases.length} print PDFs are one tagged US Letter page`, onePage === printCases.length && printCases.length === 10);

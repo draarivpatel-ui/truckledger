@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { singleBatch, twoWave, analyzeWaste, analyzeLine, kgCO2ePerLb, WARM_FACTORS, KG_PER_LB, spoilageAt } from '../js/waste-engine.mjs';
-import { checkHolding, checkCooling, checkCook, checkTanks, checkHandwash, inDangerZone, analyzeSafety, COLD_MAX_F, HOT_MIN_F, COOL_STAGE1_MIN, COOL_TOTAL_MIN, TANK_RATIO_PCT, HANDWASH_RULES, COOK_RULES } from '../js/safety-engine.mjs';
+import { checkHolding, checkCooling, checkCook, checkTanks, checkHandwash, inDangerZone, analyzeSafety, COLD_MAX_F, HOT_MIN_F, COOL_STAGE1_MIN, COOL_TOTAL_MIN, REHEAT_MAX_MIN, TANK_RATIO_PCT, HANDWASH_RULES, COOK_RULES } from '../js/safety-engine.mjs';
 import { presetBody, PRESET_IDS } from '../js/presets.mjs';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
@@ -49,14 +49,27 @@ test('a hold window shorter than the shift cuts single-batch sales and is flagge
   assert.equal(a.wavesNeeded, 2);
 });
 
-test('waste savings: pounds, kilograms, dollars and CO2e follow from the leftover difference', () => {
+test('waste savings: pounds, kilograms and dollars follow leftovers, while CO2e follows avoided production', () => {
   const w = analyzeWaste({ ...P(), lines: [line({ cat: 'mixed' })] });
   const a = w.lines[0];
   near(w.savedLb, a.single.leftoverLb - a.two.leftoverLb);
   near(w.savedKg, w.savedLb * KG_PER_LB);
   near(w.savedCost, w.singleSpoil - w.twoSpoil);
-  near(w.co2eKg, w.savedLb * 1.83);
+  near(w.avoidedProductionLb, a.single.prepLb - a.two.prepLb);
+  near(w.co2eKg, w.avoidedProductionLb * 1.83);
   assert.equal(w.noSavings, false);
+});
+
+test('Sol fixture: reduced discard is not source reduction when both plans prep the same 100 lb', () => {
+  const w = analyzeWaste({ shiftHours: 8, buffer: 0, wave1: 50, demand: 125, lines: [line({ servings: 100, portionOz: 16, holdHours: 4, cat: 'mixed' })] });
+  near(w.reducedDiscardLb, 37.5);
+  near(w.avoidedProductionLb, 0);
+  near(w.sourceReductionCo2eKg, 0);
+  assert.equal(w.co2eKg, null);
+  near(w.lines[0].single.prepLb, 100);
+  near(w.lines[0].two.prepLb, 100);
+  near(w.lines[0].single.leftoverLb, 37.5);
+  near(w.lines[0].two.leftoverLb, 0);
 });
 
 test('a busy day where two waves save nothing reports no savings, never a negative avoided CO2e', () => {
@@ -148,12 +161,44 @@ test('a cooling log where 41 F comes before 70 F is invalid, not a pass', () => 
   assert.equal(r.violation, 'invalid');
 });
 
+const cookInput = (cat, temp, over = {}) => ({ cat, temp, holdSec: cat === 'ground' ? 17 : cat === 'intact' || cat === 'reheat' ? 15 : 0, reheatMin: cat === 'reheat' ? 60 : null, ...over });
+
 test('cooking temperatures at and just below each minimum (3-401.11, 3-403.11)', () => {
   for (const [cat, rule] of Object.entries(COOK_RULES)) {
-    assert.equal(checkCook({ cat, temp: rule.minF }).pass, true, cat);
-    assert.equal(checkCook({ cat, temp: rule.minF - 0.1 }).pass, false, cat);
+    assert.equal(checkCook(cookInput(cat, rule.minF)).pass, true, cat);
+    assert.equal(checkCook(cookInput(cat, rule.minF - 0.1)).pass, false, cat);
   }
   assert.equal(checkCook({ cat: 'mystery', temp: 500 }).pass, false);
+});
+
+test('reheating for hot holding requires 165 F, 15 seconds and no more than 120 minutes', () => {
+  assert.equal(REHEAT_MAX_MIN, 120);
+  assert.equal(checkCook(cookInput('reheat', 165, { reheatMin: 120 })).pass, true);
+  for (const bad of [
+    cookInput('reheat', 164.9),
+    cookInput('reheat', 165, { holdSec: 14 }),
+    cookInput('reheat', 165, { reheatMin: 121 })
+  ]) assert.equal(checkCook(bad).status, 'fail', JSON.stringify(bad));
+});
+
+test('blank or incomplete safety readings are pending, never passing', () => {
+  assert.equal(checkHolding({ mode: 'hot', temp: null }).status, 'pending');
+  assert.equal(checkCooling({ m70: null, m41: 300 }).status, 'pending');
+  for (const missing of [
+    cookInput('reheat', null),
+    cookInput('reheat', 165, { holdSec: null }),
+    cookInput('reheat', 165, { reheatMin: null })
+  ]) {
+    const r = checkCook(missing);
+    assert.equal(r.status, 'pending');
+    assert.equal(r.pass, false);
+  }
+  const s = presetBody('taco').safety;
+  s.holding[0].temp = null;
+  const a = analyzeSafety(s);
+  assert.equal(a.ready, false);
+  assert.ok(a.pending >= 1);
+  assert.ok(a.fails >= 1);
 });
 
 test('waste tank must be at least 15% larger than the fresh tank: 40 gal needs exactly 46.00 (5-401.11)', () => {

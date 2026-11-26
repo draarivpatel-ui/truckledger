@@ -31,19 +31,21 @@ export function cellCsv(cell, t) {
 }
 
 // ---------- spreadsheet formula-injection neutralizer ----------
-// A text cell is neutralized with a leading apostrophe when it starts with = + - @ (or their
-// fullwidth forms), a tab or a carriage return, including when that character hides behind
-// leading spaces, no-break spaces, zero-width characters, the BOM or any other format (Cf)
-// character. Only strictly numeric cells that this app produced are written bare.
-const LEADING_INVISIBLE = /^[\s\p{Zs}\p{Cf} ​-‍⁠﻿]*/u;
-const RISKY_START = /^[=+\-@\t\r＝＋－＠]/u;
+// A text cell is neutralized with a leading apostrophe when its NFKC form starts with = + - @,
+// a tab or a line break, including when that character hides behind leading spaces, no-break
+// spaces, zero-width characters, the BOM or any other format (Cf) character. A plain decimal
+// negative such as -12.50 is a number, not a formula, and stays unchanged. Only strictly numeric
+// cells that this app produced are written bare.
+const LEADING_INVISIBLE = /^[\s\p{Zs}\p{Cf}]*/u;
+const RISKY_START = /^[=+\-@\t\r\n]/u;
 export const STRICT_NUMBER = /^-?\d+(\.\d+)?$/;
 
 export function neutralizeText(s) {
   const str = String(s);
-  if (RISKY_START.test(str)) return `'${str}`;
-  const rest = str.replace(LEADING_INVISIBLE, '');
-  if (rest !== str && RISKY_START.test(rest)) return `'${str}`;
+  const normalized = str.normalize('NFKC');
+  if (STRICT_NUMBER.test(normalized)) return str;
+  const rest = normalized.replace(LEADING_INVISIBLE, '');
+  if (RISKY_START.test(rest)) return `'${str}`;
   return str;
 }
 
@@ -120,14 +122,22 @@ export function buildReport(state, t, a = analyzeAll(state)) {
   const sf = a.safety;
   const status = (ok) => (ok ? t('st.pass') : t('st.fail'));
   const safetyRows = [];
-  state.safety.holding.forEach((h, i) => safetyRows.push([rowName(h, t, 'row.hold', i), `${t(`mode.${h.mode}`)} ${fmtNum(h.temp, 1)} °F`, `${sf.holding[i].limit} °F`, '3-501.16', status(sf.holding[i].pass)]));
+  const numText = (v, d = 1) => v === null || v === undefined ? t('st.unmeasured') : fmtNum(v, d);
+  const statusOf = (r) => r.status === 'pass' ? t('st.pass') : r.status === 'pending' ? t('st.pending') : t('st.fail');
+  state.safety.holding.forEach((h, i) => safetyRows.push([rowName(h, t, 'row.hold', i), `${t(`mode.${h.mode}`)} ${numText(h.temp, 1)}${h.temp === null ? '' : ' °F'}`, `${sf.holding[i].limit} °F`, '3-501.16', statusOf(sf.holding[i])]));
   state.safety.cooling.forEach((c, i) => {
     const r = sf.cooling[i];
-    safetyRows.push([rowName(c, t, 'row.cool', i), t('cool.reading', { a: c.m70, b: c.m41 }), t('cool.limit'), '3-501.14', r.valid ? (r.violation ? t(`cool.v.${r.violation}`) : t('st.pass')) : t('cool.v.invalid')]);
+    const reading = r.status === 'pending' ? t('st.unmeasured') : t('cool.reading', { a: c.m70, b: c.m41 });
+    safetyRows.push([rowName(c, t, 'row.cool', i), reading, t('cool.limit'), '3-501.14', r.status === 'pending' ? t('st.pending') : r.valid ? (r.violation ? t(`cool.v.${r.violation}`) : t('st.pass')) : t('cool.v.invalid')]);
   });
-  state.safety.cook.forEach((c, i) => safetyRows.push([rowName(c, t, 'row.cook', i), `${t(`cook.${c.cat}`)} ${fmtNum(c.temp, 1)} °F`, `${COOK_RULES[c.cat].minF} °F`, COOK_RULES[c.cat].section, status(sf.cook[i].pass)]));
-  safetyRows.push([t('tank.title'), t('tank.reading', { f: fmtNum(state.safety.fresh, 2), g: fmtNum(state.safety.grey, 2) }), sf.tanks.required === null ? t('na') : t('tank.need', { g: fmtNum(sf.tanks.required, 2) }), '5-401.11(A)', sf.tanks.valid ? status(sf.tanks.pass) : t('na')]);
-  safetyRows.push([t('hw.title'), `${fmtNum(state.safety.handwash, 1)} °F`, `${HANDWASH_RULES[state.safety.handwashRule]} °F`, '5-202.12(A)', status(sf.handwash.pass)]);
+  state.safety.cook.forEach((c, i) => {
+    const readingBits = [`${t(`cook.${c.cat}`)} ${numText(c.temp, 1)}${c.temp === null ? '' : ' °F'}`, `${numText(c.holdSec, 0)} s`];
+    if (c.cat === 'reheat') readingBits.push(`${numText(c.reheatMin, 0)} min`);
+    const limit = c.cat === 'reheat' ? `${COOK_RULES[c.cat].minF} °F, ${COOK_RULES[c.cat].hold}, <= 120 min` : `${COOK_RULES[c.cat].minF} °F, ${COOK_RULES[c.cat].hold}`;
+    safetyRows.push([rowName(c, t, 'row.cook', i), readingBits.join(', '), limit, COOK_RULES[c.cat].section, statusOf(sf.cook[i])]);
+  });
+  safetyRows.push([t('tank.title'), t('tank.reading', { f: numText(state.safety.fresh, 2), g: numText(state.safety.grey, 2) }), sf.tanks.required === null ? t('na') : t('tank.need', { g: fmtNum(sf.tanks.required, 2) }), '5-401.11(A)', sf.tanks.valid ? statusOf(sf.tanks) : sf.tanks.status === 'pending' ? t('st.pending') : t('na')]);
+  safetyRows.push([t('hw.title'), `${numText(state.safety.handwash, 1)}${state.safety.handwash === null ? '' : ' °F'}`, `${HANDWASH_RULES[state.safety.handwashRule]} °F`, '5-202.12(A)', statusOf(sf.handwash)]);
   for (const c of CHECKLIST) safetyRows.push([t(`chk.${c.id}`), state.safety.checks[c.id] ? t('chk.done') : t('chk.missing'), '', t(`basis.${c.id}`), status(state.safety.checks[c.id])]);
   sections.push({ id: 'safety', title: t('csv.safety'), head: [t('col.check'), t('col.reading'), t('col.limit'), t('col.section'), t('col.status')], rows: safetyRows });
   sections.push({ id: 'notes', title: t('csv.notes'), head: [t('csv.field'), t('csv.value')], rows: [[t('csv.disclaimer'), t('disclaimer')], [t('csv.co2basis'), t('waste.basis')]] });

@@ -17,7 +17,7 @@ const shiftRow = (kind, pct) => ({ kind, pct });
 const line = (key, servings, portionOz, costPerLb, holdHours, cat) => ({ key, label: '', servings, portionOz, costPerLb, holdHours, cat });
 const hold = (key, mode, temp) => ({ key, label: '', mode, temp });
 const cool = (key, m70, m41) => ({ key, label: '', m70, m41 });
-const cook = (key, cat, temp) => ({ key, label: '', cat, temp });
+const cook = (key, cat, temp, holdSec = null, reheatMin = null) => ({ key, label: '', cat, temp, holdSec, reheatMin });
 const checks = (over = {}) => ({ permit: true, commissary: true, cfpm: true, thermo: true, soap: true, classK: true, abc: true, propane: true, ...over });
 
 const BUILDERS = {
@@ -46,7 +46,7 @@ const BUILDERS = {
     safety: {
       holding: [hold('hl.salsaBar', 'cold', 39), hold('hl.pastorPan', 'hot', 148), hold('hl.eggMix', 'cold', 43), hold('hl.beans', 'hot', 141)],
       cooling: [cool('cl.pastorLeftover', 110, 330)],
-      cook: [cook('ck.pastor', 'intact', 152), cook('ck.eggs', 'intact', 147), cook('ck.reheatBeans', 'reheat', 168)],
+      cook: [cook('ck.pastor', 'intact', 152, 15), cook('ck.eggs', 'intact', 147, 15), cook('ck.reheatBeans', 'reheat', 168, 15, 45)],
       fresh: 40, grey: 50, handwash: 102, handwashRule: 'fda2022',
       checks: checks()
     }
@@ -75,7 +75,7 @@ const BUILDERS = {
     safety: {
       holding: [hold('hl.soupWell', 'hot', 158), hold('hl.cheeseDrawer', 'cold', 38), hold('hl.macWell', 'hot', 131)],
       cooling: [cool('cl.soupBatch', 150, 300)],
-      cook: [cook('ck.reheatSoup', 'reheat', 171), cook('ck.baconJam', 'reheat', 166)],
+      cook: [cook('ck.reheatSoup', 'reheat', 171, 15, 60), cook('ck.baconJam', 'reheat', 166, 15, 90)],
       fresh: 30, grey: 30, handwash: 96, handwashRule: 'fda2022',
       checks: checks({ classK: false })
     }
@@ -105,7 +105,7 @@ const BUILDERS = {
     safety: {
       holding: [hold('hl.milkFridge', 'cold', 40), hold('hl.creamCaddy', 'cold', 42), hold('hl.burritoWarmer', 'hot', 140)],
       cooling: [],
-      cook: [cook('ck.burritoEggs', 'intact', 150), cook('ck.chorizo', 'ground', 157)],
+      cook: [cook('ck.burritoEggs', 'intact', 150, 15), cook('ck.chorizo', 'ground', 157, 17)],
       fresh: 20, grey: 24, handwash: 98, handwashRule: 'fda2022',
       checks: checks()
     }
@@ -135,7 +135,7 @@ const BUILDERS = {
     safety: {
       holding: [hold('hl.brisketCabinet', 'hot', 142), hold('hl.sausageWell', 'hot', 139), hold('hl.slawCooler', 'cold', 40), hold('hl.puddingCooler', 'cold', 37), hold('hl.beansWell', 'hot', 133)],
       cooling: [cool('cl.brisketLeftover', 105, 390), cool('cl.beansBatch', 95, 280)],
-      cook: [cook('ck.brisket', 'intact', 203), cook('ck.sausage', 'ground', 160), cook('ck.smokedChicken', 'poultry', 162), cook('ck.reheatBeans', 'reheat', 167)],
+      cook: [cook('ck.brisket', 'intact', 203, 15), cook('ck.sausage', 'ground', 160, 17), cook('ck.smokedChicken', 'poultry', 162, 0), cook('ck.reheatBeans', 'reheat', 167, 15, 75)],
       fresh: 50, grey: 60, handwash: 104, handwashRule: 'fda2022',
       checks: checks({ propane: false })
     }
@@ -173,7 +173,7 @@ export function maxRangeBody() {
   body.safety = {
     holding: Array.from({ length: LIMITS.holding }, (_, i) => ({ key: '', label: wide('H'), mode: i % 2 ? 'hot' : 'cold', temp: i % 2 ? -40 : 250 })),
     cooling: Array.from({ length: LIMITS.cooling }, () => ({ key: '', label: wide('C'), m70: 1440, m41: 1440 })),
-    cook: Array.from({ length: LIMITS.cook }, (_, i) => ({ key: '', label: wide('K'), cat: ['poultry', 'ground', 'intact', 'reheat'][i % 4], temp: -40 })),
+    cook: Array.from({ length: LIMITS.cook }, (_, i) => ({ key: '', label: wide('K'), cat: ['poultry', 'ground', 'intact', 'reheat'][i % 4], temp: -40, holdSec: 0, reheatMin: i % 4 === 3 ? 1440 : 0 })),
     fresh: 1000, grey: 1000, handwash: 32, handwashRule: 'local100',
     checks: checks({ permit: false, commissary: false, cfpm: false, thermo: false, soap: false, classK: false, abc: false, propane: false })
   };

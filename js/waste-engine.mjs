@@ -13,10 +13,12 @@
 //   window at close (carry-over is allowed only when holdHours >= shiftHours).
 // - Leftover servings are thrown away at close. Weight is servings * portion; cost is weight * $/lb.
 //
-// CO2e is an educational estimate, not measured field data: avoided over-prep is source reduction,
-// valued with US EPA WARM Version 16 (December 2023), Exhibit 1-1, "Net Source Reduction Emissions
-// for Current Mix of Inputs" in metric tons CO2e per short ton of food: food waste 3.66, non-meat
-// 0.76, meat only 15.10. A short ton is 2,000 lb, so kg CO2e per lb = factor / 2.
+// CO2e is an educational estimate, not measured field data: only avoided production is source
+// reduction, valued with US EPA WARM Version 16 (December 2023), Exhibit 1-1, "Net Source Reduction
+// Emissions for Current Mix of Inputs" in metric tons CO2e per short ton of food: food waste 3.66,
+// non-meat 0.76, meat only 15.10. A short ton is 2,000 lb, so kg CO2e per lb = factor / 2. Food
+// already prepped that is sold instead of discarded is a reduced unsold discard, honestly reported
+// separately and never given a source-reduction credit.
 export const WARM_FACTORS = Object.freeze({ mixed: 3.66, nonmeat: 0.76, meat: 15.1 });
 export const WASTE_CATS = Object.freeze(Object.keys(WARM_FACTORS));
 export const KG_PER_LB = 0.45359237;
@@ -31,6 +33,7 @@ function policyResult(prepServings, soldServings, leftServings, lostServings, li
   const lbPerServing = line.portionOz / 16;
   return {
     prep: prepServings,
+    prepLb: prepServings * lbPerServing,
     sold: soldServings,
     leftover: leftServings,
     lost: lostServings,
@@ -76,23 +79,32 @@ export function analyzeLine(line, p) {
   const single = singleBatch(line, p);
   const two = twoWave(line, p);
   const savedLb = single.leftoverLb - two.leftoverLb;
+  const productionDeltaLb = single.prepLb - two.prepLb;
   const perLb = kgCO2ePerLb(line.cat);
+  const avoidedProductionLb = Math.max(0, productionDeltaLb);
+  const reducedDiscardLb = Math.max(0, savedLb);
+  const sourceReductionCo2eKg = avoidedProductionLb * perLb;
   return {
     single,
     two,
     savedLb,
     savedKg: savedLb * KG_PER_LB,
     savedCost: single.spoilage - two.spoilage,
-    co2eKg: savedLb * perLb,
+    productionDeltaLb,
+    avoidedProductionLb,
+    reducedDiscardLb,
+    sourceReductionCo2eKg,
+    co2eKg: sourceReductionCo2eKg,
     singleOverHold: p.shiftHours > line.holdHours,
     twoOverHold: p.shiftHours / 2 > line.holdHours,
     wavesNeeded: Math.ceil(p.shiftHours / line.holdHours - 1e-9)
   };
 }
 
-// Totals. Savings are net over every line; when the two-wave plan does not leave less food in the
-// bin (a busy day can make it prep more), noSavings is true and the avoided weight, money and CO2e
-// are reported as null, never as a negative "avoided" amount.
+// Totals. Reduced unsold discard and avoided production are different physical quantities. The
+// first is food already prepped that would have been binned but is instead sold; it gets no EPA
+// source-reduction credit. The second is food never produced at all, and only it gets the WARM
+// source-reduction CO2e factor. Negative deltas never become negative "avoided" amounts.
 export function analyzeWaste(waste, demandOverride) {
   const p = { shiftHours: waste.shiftHours, buffer: waste.buffer, wave1: waste.wave1, demand: demandOverride ?? waste.demand };
   const lines = waste.lines.map((l) => analyzeLine(l, p));
@@ -101,13 +113,16 @@ export function analyzeWaste(waste, demandOverride) {
   const twoSpoil = sum((l) => l.two.spoilage);
   const savedLb = sum((l) => l.savedLb);
   const savedCost = singleSpoil - twoSpoil;
-  const co2 = sum((l) => l.co2eKg);
+  const avoidedProductionLb = sum((l) => l.avoidedProductionLb);
+  const reducedDiscardLb = sum((l) => l.reducedDiscardLb);
+  const sourceReductionCo2eKg = sum((l) => l.sourceReductionCo2eKg);
   // Pounds, dollars and CO2e are judged separately: two waves can leave fewer pounds of a cheap
   // food but more of an expensive one, so each "saved" figure is shown only when it is positive.
   const lbSaved = Math.round(savedLb * 1000) > 0;
   const costSaved = Math.round(savedCost * 100) > 0;
-  const co2Saved = Math.round(co2 * 1000) > 0;
-  const noSavings = !lbSaved && !costSaved;
+  const productionSaved = Math.round(avoidedProductionLb * 1000) > 0;
+  const co2Saved = Math.round(sourceReductionCo2eKg * 1000) > 0;
+  const noSavings = !lbSaved && !costSaved && !productionSaved;
   return {
     lines,
     demand: p.demand,
@@ -120,10 +135,13 @@ export function analyzeWaste(waste, demandOverride) {
     noSavings,
     netLb: savedLb,
     netCost: savedCost,
+    reducedDiscardLb,
+    avoidedProductionLb,
+    sourceReductionCo2eKg,
     savedLb: lbSaved ? savedLb : null,
     savedKg: lbSaved ? savedLb * KG_PER_LB : null,
     savedCost: costSaved ? savedCost : null,
-    co2eKg: co2Saved ? co2 : null,
+    co2eKg: co2Saved ? sourceReductionCo2eKg : null,
     anySingleOverHold: lines.some((l) => l.singleOverHold),
     anyTwoOverHold: lines.some((l) => l.twoOverHold)
   };

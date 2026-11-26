@@ -25,7 +25,7 @@ export const CHECKS = [
   }],
   ['holding', () => checkHolding({ mode: 'cold', temp: 41 }).pass && !checkHolding({ mode: 'cold', temp: 41.1 }).pass && checkHolding({ mode: 'hot', temp: 135 }).pass && !checkHolding({ mode: 'hot', temp: 134.9 }).pass],
   ['cooling', () => checkCooling({ m70: 120, m41: 360 }).violation === null && checkCooling({ m70: 121, m41: 300 }).violation === 'stage1' && checkCooling({ m70: 100, m41: 361 }).violation === 'stage2'],
-  ['cook', () => checkCook({ cat: 'poultry', temp: 165 }).pass && !checkCook({ cat: 'poultry', temp: 164.9 }).pass && checkCook({ cat: 'ground', temp: 155 }).pass && checkCook({ cat: 'intact', temp: 145 }).pass && checkCook({ cat: 'reheat', temp: 165 }).pass],
+  ['cook', () => checkCook({ cat: 'poultry', temp: 165, holdSec: 0, reheatMin: null }).pass && !checkCook({ cat: 'poultry', temp: 164.9, holdSec: 0, reheatMin: null }).pass && checkCook({ cat: 'ground', temp: 155, holdSec: 17, reheatMin: null }).pass && checkCook({ cat: 'intact', temp: 145, holdSec: 15, reheatMin: null }).pass && checkCook({ cat: 'reheat', temp: 165, holdSec: 15, reheatMin: 120 }).pass && !checkCook({ cat: 'reheat', temp: 165, holdSec: 15, reheatMin: 121 }).pass],
   ['tank', () => checkTanks(40, 46).pass && !checkTanks(40, 45.99).pass && checkTanks(100, 115).pass],
   ['waste', () => {
     const busy = analyzeWaste({ shiftHours: 4, buffer: 0, wave1: 50, demand: 200, lines: [{ key: '', label: 'x', servings: 100, portionOz: 2, costPerLb: 4, holdHours: 8, cat: 'mixed' }] });

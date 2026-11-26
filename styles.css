@@ -51,8 +51,11 @@ p { margin: 0 0 .6rem; }
 .field-inline { min-width: 0; max-width: 100%; }
 #preset-select { max-width: min(100%, 520px); }
 
-.seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 8px; overflow: visible; }
 .seg-btn { min-width: 52px; min-height: 44px; border: 0; background: var(--card); color: var(--ink); font: 600 15px var(--sans); cursor: pointer; }
+.seg-btn:first-child { border-radius: 6.5px 0 0 6.5px; }
+.seg-btn:last-child { border-radius: 0 6.5px 6.5px 0; }
+.seg-btn:focus-visible { position: relative; z-index: 1; }
 .seg-btn + .seg-btn { border-left: 1.5px solid var(--ink); }
 .seg-btn[aria-pressed="true"] { background: var(--ink); color: var(--card); }
 
@@ -129,6 +132,7 @@ input[aria-invalid="true"] { border-color: var(--bad); border-width: 2.5px; back
 .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font: 700 .8rem var(--sans); border: 1.5px solid currentColor; }
 .pill-ok { color: var(--ok); background: var(--ok-soft); }
 .pill-bad { color: var(--bad); background: var(--bad-soft); }
+.pill-pending { color: var(--warn); background: var(--warn-soft); }
 
 .check { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 6px 0; cursor: pointer; }
 .check input { width: 24px; height: 24px; margin: 0; accent-color: var(--ink); flex: none; }
@@ -233,13 +237,19 @@ dialog::backdrop { background: rgb(31 26 20 / .55); }
   .ps-fig { margin: 0 0 2pt; }
   .ps-fig .chart { margin: 0; max-height: 1.9in; }
   .ps-sub { font-weight: 700; margin: 2pt 0 1pt; font-size: 7pt; }
-  .ps-safety { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 8pt; font-size: 6.3pt; }
-  .ps-safety li { break-inside: avoid; overflow-wrap: anywhere; padding: .3pt 0; }
-  .ps-st { font-weight: 700; }
+  .ps-safety-wrap { grid-column: 1 / -1; min-width: 0; }
+  .ps-safety { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 5pt; font-size: 5.8pt; line-height: 1.12; }
+  .ps-check { break-inside: avoid; display: grid; grid-template-columns: 4.2em minmax(4.5em, 1fr) minmax(4.8em, max-content) 4em; gap: 2.5pt; align-items: baseline; padding: .35pt 0; border-bottom: .25pt solid #aaa; min-width: 0; }
+  .ps-code, .ps-token { font: 700 5.5pt var(--mono); white-space: nowrap; }
+  .ps-name, .ps-reading { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ps-reading { font-family: var(--mono); text-align: right; }
+  .ps-token { text-align: right; }
+  .ps-fail .ps-token { color: #000; background: #eee; }
+  .ps-pending .ps-token { color: #000; border: .4pt solid #000; }
   .print-sheet.dense .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; word-break: normal; }
-  .print-sheet.dense .ps-safety li.clamp { display: -webkit-box; }
-  .print-sheet.dense .ps-dense li.clamp { -webkit-line-clamp: 1; }
   .print-sheet.dense .alert { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; }
+  .print-sheet.dense .ps-fig .chart { max-height: 1.35in; }
+  .print-sheet .waste-account { margin: 1pt 0; font-size: 5.9pt; line-height: 1.15; overflow-wrap: anywhere; }
   .ps-menu col, .ps-stress col { width: auto; }
   .ps-stress th:first-child { width: 5%; }
   .ps-stress th:nth-child(2) { width: 17%; }

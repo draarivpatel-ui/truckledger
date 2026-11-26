@@ -11,43 +11,78 @@
 // - Contribution margin (CM) = price - recipe cost - packaging - card fee. Classic Kasavana-Smith
 //   uses price minus food cost; a food truck pays packaging and card fees on every sale, so this
 //   engine classifies on the fuller CM and says so in the UI.
+// - Comparisons and break-even division use exact rational arithmetic built from the plain decimal
+//   inputs. Number outputs are for display; the exact value is never pre-rounded to cents.
 import { toCents } from './numbers.mjs';
+import { decimalRational, rational, rAdd, rSub, rMul, rDiv, rCmp, rNumber, rCeilUnits } from './rational.mjs';
 
 export const KS_POPULARITY_FACTOR = 0.7; // Kasavana and Smith (1982): 70% of an equal share
 
 export const CLASSES = Object.freeze(['star', 'plowhorse', 'puzzle', 'dog']);
 
+const hidden = (obj, key, value) => Object.defineProperty(obj, key, { value, enumerable: false });
+const exact = (x) => decimalRational(x);
+const exactDiv = (a, b) => (a === null || b === null || b.n === 0n ? null : rDiv(a, b));
+const exactSum = (values) => values.reduce((s, v) => rAdd(s, v), rational(0n));
+
+function ingredientCostExact(ing) {
+  const qty = exact(ing.qty);
+  const cost = exact(ing.cost);
+  const y = exact(ing.yieldPct);
+  if (!qty || !cost || !y || y.n <= 0n) return null;
+  return exactDiv(rMul(qty, cost), exactDiv(y, rational(100n)));
+}
+
 export function ingredientCost(ing) {
-  const y = ing.yieldPct / 100;
-  if (!(y > 0)) return null;
-  return (ing.qty * ing.cost) / y;
+  const r = ingredientCostExact(ing);
+  return r === null ? null : rNumber(r);
+}
+
+function recipeCostExact(item) {
+  const parts = [];
+  for (const ing of item.ingredients) {
+    const c = ingredientCostExact(ing);
+    if (c === null) return null;
+    parts.push(c);
+  }
+  return exactSum(parts);
 }
 
 export function recipeCost(item) {
-  let sum = 0;
-  for (const ing of item.ingredients) {
-    const c = ingredientCost(ing);
-    if (c === null) return null;
-    sum += c;
-  }
-  return sum;
+  const r = recipeCostExact(item);
+  return r === null ? null : rNumber(r);
+}
+
+function cardFeePerItemExact(price, menu) {
+  const p = exact(price);
+  const sharePct = exact(menu.cardShare);
+  const cardPct = exact(menu.cardPct);
+  const fixed = exact(menu.cardFixed);
+  const perOrder = exact(menu.itemsPerOrder);
+  if (!p || !sharePct || !cardPct || !fixed || !perOrder || perOrder.n <= 0n) return null;
+  const share = exactDiv(sharePct, rational(100n));
+  const pctPart = rMul(p, exactDiv(cardPct, rational(100n)));
+  const fixedPart = exactDiv(fixed, perOrder);
+  return rMul(share, rAdd(pctPart, fixedPart));
 }
 
 export function cardFeePerItem(price, menu) {
-  const share = menu.cardShare / 100;
-  return share * (price * (menu.cardPct / 100) + menu.cardFixed / menu.itemsPerOrder);
+  const r = cardFeePerItemExact(price, menu);
+  return r === null ? null : rNumber(r);
 }
-
-// Compare two dollar values at a hundredth of a cent so float noise never flips a class.
-const ticks = (x) => Math.round(x * 10000);
 
 export function analyzeMenu(menu) {
   const n = menu.items.length;
   const totalUnits = menu.items.reduce((s, it) => s + it.units, 0);
   const rows = menu.items.map((it) => {
-    const recipe = recipeCost(it);
-    const fee = cardFeePerItem(it.price, menu);
-    const cm = recipe === null ? null : it.price - recipe - it.pack - fee;
+    const recipeR = recipeCostExact(it);
+    const feeR = cardFeePerItemExact(it.price, menu);
+    const priceR = exact(it.price);
+    const packR = exact(it.pack);
+    const cmR = recipeR === null || feeR === null || !priceR || !packR ? null : rSub(rSub(rSub(priceR, recipeR), packR), feeR);
+    const recipe = recipeR === null ? null : rNumber(recipeR);
+    const fee = feeR === null ? null : rNumber(feeR);
+    const cm = cmR === null ? null : rNumber(cmR);
     return {
       key: it.key,
       price: it.price,
@@ -58,74 +93,93 @@ export function analyzeMenu(menu) {
       cm,
       foodCostPct: recipe !== null && it.price > 0 ? (recipe / it.price) * 100 : null,
       cmPct: cm !== null && it.price > 0 ? (cm / it.price) * 100 : null,
-      overTarget: recipe !== null && it.price > 0 ? ticks(recipe * 100) > ticks(menu.target * it.price) : null,
+      overTarget: recipeR !== null && priceR !== null && priceR.n > 0n && exact(menu.target) ? rCmp(rMul(recipeR, rational(100n)), rMul(exact(menu.target), priceR)) > 0 : null,
       mixPct: totalUnits > 0 ? (it.units / totalUnits) * 100 : null,
       cls: null,
       highPop: null,
-      highMargin: null
+      highMargin: null,
+      exact: { cm: cmR, price: priceR }
     };
   });
-  const allCosted = rows.every((r) => r.cm !== null);
-  let avgCM = null;
-  let avgPrice = null;
+  const allCosted = rows.every((r) => r.exact.cm !== null);
+  let avgCMR = null;
+  let avgPriceR = null;
   if (totalUnits > 0 && allCosted) {
-    avgCM = rows.reduce((s, r) => s + r.cm * r.units, 0) / totalUnits;
-    avgPrice = rows.reduce((s, r) => s + r.price * r.units, 0) / totalUnits;
+    const unitsR = rational(BigInt(totalUnits));
+    avgCMR = exactDiv(exactSum(rows.map((r) => rMul(r.exact.cm, rational(BigInt(r.units))))), unitsR);
+    avgPriceR = exactDiv(exactSum(rows.map((r) => rMul(r.exact.price, rational(BigInt(r.units))))), unitsR);
   }
   // Popularity threshold as a share of units: (1 / n) * 70%.
   const popThresholdPct = n > 0 ? (100 / n) * KS_POPULARITY_FACTOR : null;
-  if (avgCM !== null) {
+  if (avgCMR !== null) {
     for (const r of rows) {
       // units / total >= 0.7 / n  <=>  units * n * 10 >= 7 * total (exact for whole units)
       r.highPop = r.units * n * 10 >= 7 * totalUnits;
-      r.highMargin = ticks(r.cm) >= ticks(avgCM);
+      r.highMargin = rCmp(r.exact.cm, avgCMR) >= 0;
       r.cls = r.highMargin ? (r.highPop ? 'star' : 'puzzle') : (r.highPop ? 'plowhorse' : 'dog');
     }
   }
+  const itemsPerOrderR = exact(menu.itemsPerOrder);
   const itemsPerOrder = menu.itemsPerOrder;
   const ordersPerShift = totalUnits / itemsPerOrder;
-  const orderCM = avgCM === null ? null : avgCM * itemsPerOrder;
-  const revenuePerOrder = avgPrice === null ? null : avgPrice * itemsPerOrder;
-  const revenue = rows.reduce((s, r) => s + r.price * r.units, 0);
-  const recipeTotal = allCosted ? rows.reduce((s, r) => s + r.recipe * r.units, 0) : null;
-  return {
-    rows,
+  const orderCMR = avgCMR === null || !itemsPerOrderR ? null : rMul(avgCMR, itemsPerOrderR);
+  const revenuePerOrderR = avgPriceR === null || !itemsPerOrderR ? null : rMul(avgPriceR, itemsPerOrderR);
+  const revenueR = exactSum(rows.map((r) => rMul(r.exact.price, rational(BigInt(r.units)))));
+  const recipeTotalR = allCosted ? exactSum(rows.map((r) => rMul(decimalRational(r.recipe), rational(BigInt(r.units))))) : null;
+  const contributionR = allCosted ? exactSum(rows.map((r) => rMul(r.exact.cm, rational(BigInt(r.units))))) : null;
+  const avgCM = avgCMR === null ? null : rNumber(avgCMR);
+  const avgPrice = avgPriceR === null ? null : rNumber(avgPriceR);
+  const revenue = rNumber(revenueR);
+  const recipeTotal = recipeTotalR === null ? null : rNumber(recipeTotalR);
+  const out = {
+    rows: rows.map(({ exact: _exact, ...r }) => r),
     n,
     totalUnits,
     avgCM,
     avgPrice,
     popThresholdPct,
     ordersPerShift,
-    orderCM,
-    revenuePerOrder,
+    orderCM: orderCMR === null ? null : rNumber(orderCMR),
+    revenuePerOrder: revenuePerOrderR === null ? null : rNumber(revenuePerOrderR),
     revenue,
-    contribution: allCosted ? rows.reduce((s, r) => s + r.cm * r.units, 0) : null,
+    contribution: contributionR === null ? null : rNumber(contributionR),
     foodCostPct: recipeTotal !== null && revenue > 0 ? (recipeTotal / revenue) * 100 : null
   };
+  hidden(out, 'orderCMExact', orderCMR);
+  return out;
 }
 
 export function dailyOverhead(shift) {
-  const commissaryDaily = shift.commissary / shift.days;
-  const labor = shift.crewHours * shift.wage;
-  const total = commissaryDaily + shift.propane + shift.generator + shift.permit + labor + shift.other;
-  return { commissaryDaily, labor, total };
+  const commissary = exact(shift.commissary);
+  const days = exact(shift.days);
+  const commissaryDailyR = exactDiv(commissary, days);
+  const laborR = rMul(exact(shift.crewHours), exact(shift.wage));
+  const parts = [commissaryDailyR, exact(shift.propane), exact(shift.generator), exact(shift.permit), laborR, exact(shift.other)];
+  const totalR = exactSum(parts);
+  const out = {
+    commissaryDaily: rNumber(commissaryDailyR),
+    labor: rNumber(laborR),
+    total: rNumber(totalR)
+  };
+  hidden(out, 'totalExact', totalR);
+  return out;
 }
 
-// Smallest whole number of orders whose contribution covers the overhead. Both sides are turned
-// into integers (hundredths of a cent) first, so an exact cover is never pushed up by float noise.
-export function breakEvenOrders(overhead, orderCM) {
+// Smallest whole number of orders whose exact unrounded contribution covers the overhead. The
+// contribution is never pre-rounded to cents: a positive $0.000451 per order is still positive.
+export function breakEvenOrders(overhead, orderCM, overheadExact = null, orderCMExact = null) {
   if (orderCM === null || !Number.isFinite(orderCM) || !Number.isFinite(overhead)) return null;
-  const cm = ticks(orderCM);
-  if (cm <= 0) return null;
-  const oh = ticks(overhead);
-  if (oh <= 0) return 0;
-  return Math.ceil(oh / cm);
+  const cm = orderCMExact || exact(orderCM);
+  const oh = overheadExact || exact(overhead);
+  if (!cm || !oh || cm.n <= 0n) return null;
+  if (oh.n <= 0n) return 0;
+  return rCeilUnits(oh, cm);
 }
 
 export function analyzeShift(menu, shift) {
   const m = analyzeMenu(menu);
   const oh = dailyOverhead(shift);
-  const be = breakEvenOrders(oh.total, m.orderCM);
+  const be = breakEvenOrders(oh.total, m.orderCM, oh.totalExact, m.orderCMExact);
   const forecast = m.ordersPerShift;
   return {
     menu: m,
@@ -185,8 +239,8 @@ export function stressTest(menu, shift, spoilageFor = () => 0) {
   });
   // Every cent figure must be an exact integer. Inputs at their extremes can multiply past 2^53
   // cents; then the ledger is reported as infeasible instead of showing rounded garbage.
-  const exact = [minCash, bal, totalNet, ...shifts.flatMap((s) => [s.contribution * 100, s.low * 100, s.close * 100])].every((c) => Number.isSafeInteger(Math.round(c)) && Math.abs(c) < Number.MAX_SAFE_INTEGER);
-  if (!exact) {
+  const exactEnough = [minCash, bal, totalNet, ...shifts.flatMap((s) => [s.contribution * 100, s.low * 100, s.close * 100])].every((c) => Number.isSafeInteger(Math.round(c)) && Math.abs(c) < Number.MAX_SAFE_INTEGER);
+  if (!exactEnough) {
     return { feasible: false, overflow: true, base, shifts: [], minCash: null, minShift: null, firstShortfall: null, endCash: null, totalNet: null };
   }
   return {

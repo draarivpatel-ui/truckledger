@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDecimal, plainDecimal, roundTo, fmtMoney, fmtNum, fmtPct, csvNumber, toCents, fmtMoneyShort } from '../js/numbers.mjs';
+import { parseDecimal, plainDecimal, roundTo, roundCents, fmtMoney, fmtNum, fmtPct, csvNumber, toCents, fmtMoneyShort } from '../js/numbers.mjs';
 import { serializeHash, parseHash, presetState, defaultState, isPresetData, cleanText, importScenario, exportScenario, ImportError, ROW_KEYS, ruleAt, cloneState, IMPORT_MAX_BYTES } from '../js/state.mjs';
 import { PRESET_IDS, maxRangeBody, LIMITS } from '../js/presets.mjs';
 import { neutralizeText, toCSV, parseCSV, buildReport, cellScreen, cellCsv, csvField, STRICT_NUMBER } from '../js/export.mjs';
@@ -31,6 +31,8 @@ test('rounding is half away from zero without binary drift', () => {
   assert.equal(roundTo(1.005, 2), 1.01);
   assert.equal(roundTo(-1.005, 2), -1.01);
   assert.equal(roundTo(2.675, 2), 2.68);
+  assert.equal(roundCents(73.035), 73.04);
+  assert.equal(roundCents(1e-7), 0);
   assert.equal(toCents(0.1 + 0.2), 30);
   assert.equal(roundTo(-0.001, 2), 0);
   assert.equal(roundTo(Infinity, 2), null);
@@ -152,6 +154,23 @@ test('provenance: a preset is synthetic until any value changes; language and ta
   assert.equal(isPresetData(forged), false, 'a hash cannot claim synthetic data it does not match');
 });
 
+test('blank safety measurements round-trip as empty hash fields, and old cook rows gain null reheat fields', () => {
+  const s = defaultState();
+  s.safety.holding[0].temp = null;
+  s.safety.cooling[0].m70 = null;
+  s.safety.cook[0].temp = null;
+  const back = parseHash(serializeHash(s)).state;
+  assert.equal(back.safety.holding[0].temp, null);
+  assert.equal(back.safety.cooling[0].m70, null);
+  assert.equal(back.safety.cook[0].temp, null);
+  const h = serializeHash(s);
+  const cookField = h.match(/&ck=([^&]*)/)[1];
+  const oldRows = cookField.split(';').map((row) => row.split(',').slice(0, 4).join(',')).join(';');
+  const oldHash = h.replace(/&ck=[^&]*/, `&ck=${oldRows}`);
+  const migrated = parseHash(oldHash).state.safety.cook;
+  assert.ok(migrated.every((r) => r.holdSec === null && r.reheatMin === null));
+});
+
 // ---------- JSON scenario ----------
 const expectImport = (text, code) => assert.throws(() => importScenario(text), (e) => e instanceof ImportError && e.code === code, code);
 const wrap = (state) => JSON.stringify({ format: 'truckledger-scenario', version: 1, state });
@@ -206,9 +225,9 @@ test('JSON import keeps a 48-character emoji name intact', () => {
 
 // ---------- CSV ----------
 test('CSV neutralizer prefixes risky leading characters, including behind invisible characters', () => {
-  const risky = ['=1+1', '+1', '-1+1', '@SUM(A1)', '\t=1', '\r=1', ' =1', '  -2', ' =1', '​=1', '‍+1', '﻿=1', '⁠@x', '‮=1', ' =1', '＝1', '＋1', '－1', '＠1'];
+  const risky = ['=1+1', '+1', '-1+1', '@SUM(A1)', '\t=1', '\r=1', '\n=1', ' =1', '  -2+1', '\u00a0=1', '\u200b=1', '\u200d+1', '\ufeff=1', '\u2060@x', '\u202e=1', '＝1+1', '＋SUM(A1)', '＋1', '－1+1', '＠1', '  -12.50'];
   for (const s of risky) assert.ok(neutralizeText(s).startsWith("'"), JSON.stringify(s));
-  for (const s of ['Tacos', '12 tacos', 'n/a', 'Café =', '\u{1F32E} taco']) assert.equal(neutralizeText(s), s);
+  for (const s of ['Tacos', '12 tacos', 'n/a', 'Café =', '\u{1F32E} taco', '-12.50']) assert.equal(neutralizeText(s), s);
 });
 
 test('CSV fields: numbers bare only when strictly numeric, text always quoted and escaped', () => {

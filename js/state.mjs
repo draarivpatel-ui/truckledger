@@ -24,8 +24,8 @@ export const ROW_KEYS = (() => {
 })();
 
 // ---------- schema ----------
-const num = (h, min, max, d) => ({ t: 'num', h, min, max, d });
-const int = (h, min, max) => ({ t: 'int', h, min, max });
+const num = (h, min, max, d, opts = {}) => ({ t: 'num', h, min, max, d, ...opts });
+const int = (h, min, max, opts = {}) => ({ t: 'int', h, min, max, ...opts });
 const en = (h, values) => ({ t: 'enum', h, values });
 const bool = (h) => ({ t: 'bool', h });
 const text = (h) => ({ t: 'text', h });
@@ -69,12 +69,12 @@ export const SCHEMA = obj({
     lines: list('wl', LIMITS.lines, obj({ key: key(), label: text(), servings: int(0, 0, 10000), portionOz: num(0, 0, 64, 2), costPerLb: num(0, 0, 1000, 2), holdHours: num(0, 0.25, 168, 2), cat: en(0, WASTE_CATS) }))
   }),
   safety: obj({
-    holding: list('hd', LIMITS.holding, obj({ key: key(), label: text(), mode: en(0, HOLD_MODES), temp: num(0, -40, 250, 1) })),
-    cooling: list('cl', LIMITS.cooling, obj({ key: key(), label: text(), m70: int(0, 0, 1440), m41: int(0, 0, 1440) })),
-    cook: list('ck', LIMITS.cook, obj({ key: key(), label: text(), cat: en(0, COOK_CATS), temp: num(0, -40, 500, 1) })),
-    fresh: num('fw', 0, 1000, 2),
-    grey: num('gw', 0, 1000, 2),
-    handwash: num('hw', 32, 212, 1),
+    holding: list('hd', LIMITS.holding, obj({ key: key(), label: text(), mode: en(0, HOLD_MODES), temp: num(0, -40, 250, 1, { nullable: true }) })),
+    cooling: list('cl', LIMITS.cooling, obj({ key: key(), label: text(), m70: int(0, 0, 1440, { nullable: true }), m41: int(0, 0, 1440, { nullable: true }) })),
+    cook: list('ck', LIMITS.cook, obj({ key: key(), label: text(), cat: en(0, COOK_CATS), temp: num(0, -40, 500, 1, { nullable: true }), holdSec: int(0, 0, 3600, { nullable: true, fillIfMissing: true }), reheatMin: int(0, 0, 1440, { nullable: true, fillIfMissing: true }) })),
+    fresh: num('fw', 0, 1000, 2, { nullable: true }),
+    grey: num('gw', 0, 1000, 2, { nullable: true }),
+    handwash: num('hw', 32, 212, 1, { nullable: true }),
     handwashRule: en('hr', HANDWASH_IDS),
     checks: obj(Object.fromEntries(CHECK_IDS.map((id) => [id, bool(`k${id}`)])))
   })
@@ -117,8 +117,8 @@ const SEP = [[';', ','], ['|', ':']];
 
 function encScalar(node, v) {
   switch (node.t) {
-    case 'num': return plainDecimal(v, node.d);
-    case 'int': return String(v);
+    case 'num': return v === null && node.nullable ? '' : plainDecimal(v, node.d);
+    case 'int': return v === null && node.nullable ? '' : String(v);
     case 'bool': return v ? '1' : '0';
     case 'text': return encodeURIComponent(cleanText(v));
     case 'key': return encodeURIComponent(v);
@@ -130,6 +130,7 @@ function decScalar(node, raw) {
   switch (node.t) {
     case 'num':
     case 'int': {
+      if (raw === '' && node.nullable) return null;
       const r = parseDecimal(raw, numberRule(node));
       return r.ok ? r.value : undefined;
     }
@@ -156,7 +157,11 @@ function decList(node, raw, depth) {
   for (const part of parts) {
     const cells = part.split(fieldSep);
     // A nested list owns the rest of the row only when it is the last field.
-    if (cells.length !== fields.length) return undefined;
+    if (cells.length !== fields.length) {
+      const missing = fields.slice(cells.length);
+      if (cells.length > fields.length || missing.some(([, f]) => !f.fillIfMissing)) return undefined;
+      cells.push(...missing.map(() => ''));
+    }
     const row = {};
     for (let i = 0; i < fields.length; i += 1) {
       const [k, f] = fields[i];
@@ -243,7 +248,10 @@ function validateNode(node, v, path) {
       for (const k of Object.keys(v)) if (!Object.prototype.hasOwnProperty.call(node.fields, k)) throw new ImportError('imp.unknownKey', [...path, k].join('.'));
       const out = {};
       for (const [k, f] of Object.entries(node.fields)) {
-        if (!Object.prototype.hasOwnProperty.call(v, k)) throw new ImportError('imp.missingKey', [...path, k].join('.'));
+        if (!Object.prototype.hasOwnProperty.call(v, k)) {
+          if (f.fillIfMissing) { out[k] = null; continue; }
+          throw new ImportError('imp.missingKey', [...path, k].join('.'));
+        }
         out[k] = validateNode(f, v[k], [...path, k]);
       }
       return out;
@@ -254,6 +262,7 @@ function validateNode(node, v, path) {
       return v.map((x, i) => validateNode(node.of, x, [...path, String(i)]));
     case 'num':
     case 'int':
+      if (v === null && node.nullable) return null;
       if (typeof v !== 'number' || !Number.isFinite(v)) throw new ImportError('imp.type', where);
       if (node.t === 'int' ? !Number.isInteger(v) : roundTo(v, node.d) !== v) throw new ImportError('imp.decimals', where);
       if (v < node.min || v > node.max) throw new ImportError('imp.range', where);

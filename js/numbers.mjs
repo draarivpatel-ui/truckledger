@@ -22,18 +22,37 @@ export function parseDecimal(raw, rule = {}) {
   return { ok: true, value };
 }
 
-// Round half away from zero to d decimals without the binary drift of Math.round(x * 100) / 100
-// (1.005 rounds to 1.01). Works by shifting the decimal point in the string form.
+// Round half away from zero to d decimals without binary drift. The decimal string JavaScript
+// prints is rounded as a decimal, so 73.035 becomes 73.04 even though 73.035 * 100 is slightly
+// below 7303.5 in binary floating point. Exponent input such as 1e-7 is exact too and becomes 0.
 export function roundTo(x, d = 2) {
-  if (!Number.isFinite(x)) return null;
+  if (!Number.isFinite(x) || !Number.isSafeInteger(d) || d < 0 || d > 12) return null;
   if (x === 0) return 0;
   const sign = x < 0 ? -1 : 1;
-  // String(x) may already carry an exponent (1e-7, 1e+21), so add d to that exponent.
-  const [m, e = '0'] = String(Math.abs(x)).split('e');
-  const shifted = Math.round(Number(`${m}e${Number(e) + d}`));
-  const [m2, e2 = '0'] = String(shifted).split('e');
-  const r = sign * Number(`${m2}e${Number(e2) - d}`);
-  return Object.is(r, -0) || r === 0 ? 0 : r;
+  const [mantissa, expText = '0'] = String(Math.abs(x)).split(/[eE]/);
+  const [whole, frac = ''] = mantissa.split('.');
+  const digits = `${whole}${frac}`.replace(/^0+(?=\d)/, '') || '0';
+  const scale = BigInt(frac.length) - BigInt(expText) - BigInt(d);
+  let units;
+  if (scale <= 0n) {
+    units = BigInt(digits) * (10n ** (-scale));
+  } else {
+    if (scale > 400n) return 0;
+    const div = 10n ** scale;
+    const q = BigInt(digits) / div;
+    const r = BigInt(digits) % div;
+    units = q + (r * 2n >= div ? 1n : 0n);
+  }
+  if (units === 0n) return 0;
+  const text = units.toString().padStart(d + 1, '0');
+  const body = d === 0 ? text : `${text.slice(0, -d)}.${text.slice(-d)}`;
+  const out = sign * Number(body);
+  return Object.is(out, -0) || out === 0 ? 0 : out;
+}
+
+// Whole-dollar values are never assumed: this is the exact cent rounding used by money output.
+export function roundCents(x) {
+  return roundTo(x, 2);
 }
 
 // Whole cents as an integer (half away from zero).
