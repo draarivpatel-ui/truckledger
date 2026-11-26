@@ -157,7 +157,7 @@ export function maxRangeBody() {
     cardPct: 100, cardFixed: 5, cardShare: 100, itemsPerOrder: 10, target: 100,
     items: Array.from({ length: LIMITS.items }, (_, i) => ({
       key: '', label: wide(String.fromCharCode(65 + i)), price: 1000, pack: 100, units: 10000 - i,
-      ingredients: Array.from({ length: LIMITS.ingredients }, (_, j) => ({ key: '', label: wide('w'), cost: 10000, unit: UNITS[j % UNITS.length], qty: 1000, yieldPct: 1 }))
+      ingredients: Array.from({ length: LIMITS.ingredients }, (_, j) => ({ key: '', label: wide('w'), cost: 1000, unit: UNITS[j % UNITS.length], qty: 50, yieldPct: 5 }))
     }))
   };
   body.menu.items[0].price = 0;

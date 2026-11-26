@@ -133,7 +133,7 @@ export function cashChart({ shifts, start, labels, id = 'cash-svg' }) {
     parts.push(`<text x="${(x + w / 2).toFixed(1)}" y="${H - 18}" class="ch-tick" text-anchor="middle">${i + 1}</text>`);
   });
   parts.push(`<text x="${P.l}" y="22" class="ch-axis">${esc(labels.y)}</text>`);
-  parts.push(`<text x="${P.l + pw}" y="${H - 2}" class="ch-axis" text-anchor="end">${esc(labels.x)}</text>`);
+  parts.push(`<text x="${P.l + pw}" y="22" class="ch-axis" text-anchor="end">${esc(labels.x)}</text>`);
   return `<svg id="${id}" class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="${id}-t" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
 }
 

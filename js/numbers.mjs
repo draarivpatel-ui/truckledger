@@ -92,9 +92,10 @@ export function fmtMoneyShort(x) {
   if (x === null || x === undefined || !Number.isFinite(x)) return null;
   const a = Math.abs(x);
   const sign = x < 0 ? '-' : '';
+  if (a >= 1e12) return `${sign}$${fmtNum(a / 1e12, 1)}T`;
   if (a >= 1e9) return `${sign}$${fmtNum(a / 1e9, 1)}B`;
   if (a >= 1e6) return `${sign}$${fmtNum(a / 1e6, 1)}M`;
   if (a >= 1e4) return `${sign}$${fmtNum(a / 1e3, 1)}K`;
-  if (a >= 100) return `${sign}$${fmtNum(a, 0)}`;
+  if (a >= 100 || Number.isInteger(a)) return `${sign}$${fmtNum(a, 0)}`;
   return fmtMoney(x);
 }

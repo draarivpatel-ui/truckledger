@@ -132,7 +132,7 @@ test('text is cut by code point so an emoji is never split, and lone surrogates 
 });
 
 test('ruleAt finds nested rules and refuses unknown paths', () => {
-  assert.equal(ruleAt('menu.items.3.ingredients.2.qty').max, 1000);
+  assert.equal(ruleAt('menu.items.3.ingredients.2.qty').max, 50);
   assert.equal(ruleAt('shift.days').t, 'int');
   assert.equal(ruleAt('menu.__proto__'), null);
   assert.equal(ruleAt('menu.items.x'), null);

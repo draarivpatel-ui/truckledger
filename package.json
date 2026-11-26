@@ -1,0 +1,14 @@
+{
+  "name": "truckledger",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline food truck workbench: menu unit economics and Kasavana-Smith matrix, shift break-even and cash-flow stress test, prep-waste smoother with EPA WARM CO2e estimates, and FDA Food Code 2022 mobile unit safety checks. English and Spanish. Zero dependencies.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test --test-concurrency=1",
+    "audit": "node tests/browser-audit.mjs",
+    "serve": "node tools/serve.mjs"
+  },
+  "engines": { "node": ">=22.0.0" }
+}

@@ -269,6 +269,7 @@ const ROWS = [
   ['stress.short', 'Cash runs out in shift {n}. Lowest point {v} in shift {m}. A busier shift later does not pay a bill that is due before it.', 'La caja se agota en el turno {n}. Punto más bajo {v} en el turno {m}. Un turno con más ventas después no paga una cuenta que vence antes.'],
   ['stress.ok', 'Cash stays above zero in every shift. Lowest point {v}.', 'La caja se mantiene sobre cero en cada turno. Punto más bajo {v}.'],
   ['stress.infeasible', 'The stress test needs a menu with a forecast and costed items.', 'La prueba necesita un menú con pronóstico y artículos con costo.'],
+  ['stress.overflow', 'These inputs multiply past what can be tracked to the exact cent. Lower the extreme values to run the stress test.', 'Estos datos superan lo que se puede seguir al centavo exacto. Reduzca los valores extremos para hacer la prueba.'],
   ['stress.basis', 'Each shift pays its overhead and any spoiled prep before its sales come in, so every shift is checked on its own running balance.', 'Cada turno paga sus gastos fijos y la merma antes de recibir sus ventas, así que cada turno se revisa con su propio saldo.'],
   ['waste.noSavings', 'No savings at this traffic level: two waves do not leave less food than one batch.', 'Sin ahorro con esta afluencia: dos tandas no dejan menos comida que una sola.'],
   ['waste.saved', 'Two waves throw away {lb} lb ({kg} kg) less, save {usd} and avoid about {co2} kg CO2e (estimate).', 'Dos tandas desechan {lb} lb ({kg} kg) menos, ahorran {usd} y evitan cerca de {co2} kg de CO2e (estimación).'],

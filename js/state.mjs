@@ -33,7 +33,7 @@ const key = (h) => ({ t: 'key', h });
 const obj = (fields) => ({ t: 'obj', fields });
 const list = (h, max, of) => ({ t: 'list', h, max, of });
 
-const INGREDIENT = obj({ key: key(), label: text(), cost: num(0, 0, 10000, 4), unit: en(0, UNITS), qty: num(0, 0, 1000, 3), yieldPct: num(0, 1, 100, 1) });
+const INGREDIENT = obj({ key: key(), label: text(), cost: num(0, 0, 1000, 4), unit: en(0, UNITS), qty: num(0, 0, 50, 3), yieldPct: num(0, 5, 100, 1) });
 
 export const SCHEMA = obj({
   lang: en('lang', LANGS),

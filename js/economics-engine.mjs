@@ -183,6 +183,12 @@ export function stressTest(menu, shift, spoilageFor = () => 0) {
       belowBreakEven: base.breakEven === null ? true : orders < base.breakEven
     };
   });
+  // Every cent figure must be an exact integer. Inputs at their extremes can multiply past 2^53
+  // cents; then the ledger is reported as infeasible instead of showing rounded garbage.
+  const exact = [minCash, bal, totalNet, ...shifts.flatMap((s) => [s.contribution * 100, s.low * 100, s.close * 100])].every((c) => Number.isSafeInteger(Math.round(c)) && Math.abs(c) < Number.MAX_SAFE_INTEGER);
+  if (!exact) {
+    return { feasible: false, overflow: true, base, shifts: [], minCash: null, minShift: null, firstShortfall: null, endCash: null, totalNet: null };
+  }
   return {
     feasible: true,
     base,

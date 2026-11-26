@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Offline workbench for food truck menu margins, break-even, prep waste and FDA Food Code 2022 safety checks.">
+<title>TruckLedger: food truck unit economics, prep waste and FDA safety</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/app.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to main content</a>
+<div id="screen">
+  <header class="top">
+    <h1 class="brand"><svg class="brand-mark" viewBox="0 0 48 32" aria-hidden="true" focusable="false"><path d="M3 6h26v18H3z" class="bm-box"/><path d="M29 12h9l7 7v5H29z" class="bm-cab"/><circle cx="12" cy="26" r="4" class="bm-wheel"/><circle cx="37" cy="26" r="4" class="bm-wheel"/><path d="M8 11h16M8 15h12M8 19h14" class="bm-lines"/></svg><span data-i18n="app.title">TruckLedger</span></h1>
+    <div class="top-controls">
+      <div class="field field-inline">
+        <label for="preset-select" data-i18n="preset.label">Preset</label>
+        <select id="preset-select"></select>
+      </div>
+      <div class="seg" role="group" data-i18n-aria="lang.group" aria-label="Language">
+        <button type="button" class="seg-btn" data-lang="en" lang="en" aria-pressed="true">EN</button>
+        <button type="button" class="seg-btn" data-lang="es" lang="es" aria-pressed="false">ES</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="name-row">
+      <div class="field">
+        <label for="f-name" data-i18n="f.truckName">Truck name</label>
+        <input id="f-name" type="text" autocomplete="off" spellcheck="false" data-path="name" data-kind="name">
+      </div>
+      <p id="source-badge" class="badge"></p>
+    </div>
+
+    <section id="kpis" class="kpis" data-i18n-aria="kpi.label" aria-label="Shift summary"></section>
+
+    <div class="tabs" role="tablist" data-i18n-aria="tabs.label" aria-label="Workbench sections">
+      <button type="button" role="tab" id="tab-menu" aria-controls="panel-menu" data-tab="menu" data-i18n="tab.menu">Menu economics</button>
+      <button type="button" role="tab" id="tab-shift" aria-controls="panel-shift" data-tab="shift" data-i18n="tab.shift">Shift and stress test</button>
+      <button type="button" role="tab" id="tab-waste" aria-controls="panel-waste" data-tab="waste" data-i18n="tab.waste">Prep and waste</button>
+      <button type="button" role="tab" id="tab-safety" aria-controls="panel-safety" data-tab="safety" data-i18n="tab.safety">FDA safety</button>
+    </div>
+    <section role="tabpanel" id="panel-menu" aria-labelledby="tab-menu" class="panel"></section>
+    <section role="tabpanel" id="panel-shift" aria-labelledby="tab-shift" class="panel" hidden></section>
+    <section role="tabpanel" id="panel-waste" aria-labelledby="tab-waste" class="panel" hidden></section>
+    <section role="tabpanel" id="panel-safety" aria-labelledby="tab-safety" class="panel" hidden></section>
+
+    <section class="tools" aria-labelledby="tools-h">
+      <h2 id="tools-h" data-i18n="h.scenario">Scenario and exports</h2>
+      <div class="tool-row">
+        <button type="button" class="btn" id="btn-csv" data-i18n="btn.csv">Export CSV</button>
+        <button type="button" class="btn" id="btn-json" data-i18n="btn.json">Export JSON</button>
+        <button type="button" class="btn" id="btn-import" data-i18n="btn.import">Import JSON</button>
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+        <button type="button" class="btn btn-ink" id="btn-print" data-i18n="btn.print">Print shift sheet</button>
+        <button type="button" class="btn" id="btn-selftest" data-i18n="btn.selftest">Self-test</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p class="disclaimer" data-i18n="disclaimer">Educational planning tool citing FDA Food Code 2022 baselines. Local county and city health ordinances supersede it; it is not legal advice or an inspection certification.</p>
+    <p data-i18n="footer.offline">Works offline. Nothing you type leaves this device. MIT License.</p>
+  </footer>
+</div>
+
+<section id="print-sheet" class="print-sheet" aria-labelledby="ps-title"></section>
+
+<dialog id="selftest-dialog" aria-labelledby="st-title">
+  <h2 id="st-title" data-i18n="st.title">Self-test</h2>
+  <p id="st-summary"></p>
+  <ul id="st-list" class="st-list"></ul>
+  <button type="button" class="btn btn-ink" id="st-close" data-i18n="btn.close">Close</button>
+</dialog>
+</body>
+</html>

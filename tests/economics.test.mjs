@@ -193,3 +193,21 @@ test('the taco preset demonstrates the shift-1 shortfall and the others do not',
   assert.equal(short[0], 0);
   assert.deepEqual(short.slice(1), [null, null, null]);
 });
+
+test('the max-range case stays exact to the cent: every ledger value is a safe integer of cents', async () => {
+  const { maxRangeBody } = await import('../js/presets.mjs');
+  const b = maxRangeBody();
+  const r = stressTest(b.menu, b.shift, () => 0);
+  assert.equal(r.feasible, true);
+  assert.equal(r.shifts.length, 10);
+  for (const s of r.shifts) for (const v of [s.low, s.close, s.net]) assert.ok(Number.isSafeInteger(Math.round(v * 100)));
+  assert.equal(r.firstShortfall, 0);
+});
+
+test('a ledger that would pass 2^53 cents is reported infeasible, never rounded', () => {
+  const huge = menuOf([item(1, 0, 10000, [ing(1e9, 1000)])], { itemsPerOrder: 1 });
+  const r = stressTest(huge, shiftOf({ shifts: Array(10).fill({ kind: 'busy', pct: 500 }) }));
+  assert.equal(r.feasible, false);
+  assert.equal(r.overflow, true);
+  assert.equal(r.minCash, null);
+});
