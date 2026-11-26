@@ -196,3 +196,19 @@ test('the BBQ preset shows an exact stage-2 cooling violation on the brisket', (
   assert.equal(r.cooling[0].violation, 'stage2');
   assert.equal(r.cooling[1].violation, null);
 });
+
+test('mixed result: fewer pounds but more dollars thrown away never shows negative saved dollars', () => {
+  // Line A (cheap, 3 h hold on a 6 h shift) saves many pounds with two waves. Line B (expensive,
+  // long hold) leaves slightly more with two waves at 105% demand inside a 10% buffer.
+  const w = analyzeWaste({ shiftHours: 6, buffer: 10, wave1: 50, demand: 105, lines: [
+    line({ servings: 100, portionOz: 16, costPerLb: 0.1, holdHours: 3, cat: 'nonmeat' }),
+    line({ servings: 100, portionOz: 16, costPerLb: 1000, holdHours: 12, cat: 'meat' })
+  ] });
+  assert.ok(w.netLb > 0, 'two waves leave fewer pounds overall');
+  assert.ok(w.netCost < 0, 'but more dollars of food');
+  assert.ok(w.savedLb > 0);
+  assert.equal(w.savedCost, null);
+  assert.equal(w.noSavings, false);
+  near(w.netLb, 49.75 - 0.25);
+  near(w.netCost, 49.75 * 0.1 - 0.25 * 1000);
+});

@@ -128,7 +128,7 @@ export function buildReport(state, t, a = analyzeAll(state)) {
   state.safety.cook.forEach((c, i) => safetyRows.push([rowName(c, t, 'row.cook', i), `${t(`cook.${c.cat}`)} ${fmtNum(c.temp, 1)} °F`, `${COOK_RULES[c.cat].minF} °F`, COOK_RULES[c.cat].section, status(sf.cook[i].pass)]));
   safetyRows.push([t('tank.title'), t('tank.reading', { f: fmtNum(state.safety.fresh, 2), g: fmtNum(state.safety.grey, 2) }), sf.tanks.required === null ? t('na') : t('tank.need', { g: fmtNum(sf.tanks.required, 2) }), '5-401.11(A)', sf.tanks.valid ? status(sf.tanks.pass) : t('na')]);
   safetyRows.push([t('hw.title'), `${fmtNum(state.safety.handwash, 1)} °F`, `${HANDWASH_RULES[state.safety.handwashRule]} °F`, '5-202.12(A)', status(sf.handwash.pass)]);
-  for (const c of CHECKLIST) safetyRows.push([t(`chk.${c.id}`), state.safety.checks[c.id] ? t('chk.done') : t('chk.missing'), '', c.basis === 'local' ? t('basis.local') : c.basis, status(state.safety.checks[c.id])]);
+  for (const c of CHECKLIST) safetyRows.push([t(`chk.${c.id}`), state.safety.checks[c.id] ? t('chk.done') : t('chk.missing'), '', t(`basis.${c.id}`), status(state.safety.checks[c.id])]);
   sections.push({ id: 'safety', title: t('csv.safety'), head: [t('col.check'), t('col.reading'), t('col.limit'), t('col.section'), t('col.status')], rows: safetyRows });
   sections.push({ id: 'notes', title: t('csv.notes'), head: [t('csv.field'), t('csv.value')], rows: [[t('csv.disclaimer'), t('disclaimer')], [t('csv.co2basis'), t('waste.basis')]] });
   return { truck, sections, analysis: a };

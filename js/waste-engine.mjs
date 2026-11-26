@@ -102,7 +102,12 @@ export function analyzeWaste(waste, demandOverride) {
   const savedLb = sum((l) => l.savedLb);
   const savedCost = singleSpoil - twoSpoil;
   const co2 = sum((l) => l.co2eKg);
-  const noSavings = !(Math.round(savedLb * 1000) > 0);
+  // Pounds, dollars and CO2e are judged separately: two waves can leave fewer pounds of a cheap
+  // food but more of an expensive one, so each "saved" figure is shown only when it is positive.
+  const lbSaved = Math.round(savedLb * 1000) > 0;
+  const costSaved = Math.round(savedCost * 100) > 0;
+  const co2Saved = Math.round(co2 * 1000) > 0;
+  const noSavings = !lbSaved && !costSaved;
   return {
     lines,
     demand: p.demand,
@@ -113,10 +118,12 @@ export function analyzeWaste(waste, demandOverride) {
     singleLost: sum((l) => l.single.lost),
     twoLost: sum((l) => l.two.lost),
     noSavings,
-    savedLb: noSavings ? null : savedLb,
-    savedKg: noSavings ? null : savedLb * KG_PER_LB,
-    savedCost: noSavings ? null : savedCost,
-    co2eKg: noSavings || !(co2 > 0) ? null : co2,
+    netLb: savedLb,
+    netCost: savedCost,
+    savedLb: lbSaved ? savedLb : null,
+    savedKg: lbSaved ? savedLb * KG_PER_LB : null,
+    savedCost: costSaved ? savedCost : null,
+    co2eKg: co2Saved ? co2 : null,
     anySingleOverHold: lines.some((l) => l.singleOverHold),
     anyTwoOverHold: lines.some((l) => l.twoOverHold)
   };

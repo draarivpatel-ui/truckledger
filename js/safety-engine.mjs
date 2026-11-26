@@ -87,15 +87,16 @@ export function checkHandwash(tempF, rule) {
   return { pass: tenths(tempF) >= min * 10, limit: min, section: '5-202.12' };
 }
 
-// Pre-shift readiness. Each item names its real basis: a Food Code section where one exists, and
-// the fire or local rule where the Food Code is silent.
+// Pre-shift readiness. Each item names its real basis (shown through the i18n key basis.<id>): a
+// Food Code 2022 section where one exists, the fire code where the Food Code is silent (NFPA 10
+// and 96 and IFC 906.4 for extinguishers, NFPA 58 for LP-gas), and local ordinance otherwise.
 export const CHECKLIST = Object.freeze([
-  { id: 'permit', basis: 'FDA Food Code 2022 8-304.11(A)' },
+  { id: 'permit', basis: '8-304.11(A)' },
   { id: 'commissary', basis: 'local' },
-  { id: 'cfpm', basis: 'FDA Food Code 2022 2-102.12' },
-  { id: 'thermo', basis: 'FDA Food Code 2022 4-302.12' },
-  { id: 'soap', basis: 'FDA Food Code 2022 6-301.11, 6-301.12' },
-  { id: 'classK', basis: 'NFPA 10 / NFPA 96' },
+  { id: 'cfpm', basis: '2-102.12' },
+  { id: 'thermo', basis: '4-302.12' },
+  { id: 'soap', basis: '6-301.11, 6-301.12' },
+  { id: 'classK', basis: 'NFPA 10, NFPA 96, IFC 906.4' },
   { id: 'abc', basis: 'NFPA 10' },
   { id: 'propane', basis: 'NFPA 58' }
 ]);

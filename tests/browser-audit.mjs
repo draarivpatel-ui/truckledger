@@ -462,6 +462,48 @@ async function main() {
     await reload();
     check('after reload the removed row stays gone and names are still Spanish', (await value('#f-menu-items-0-label')) === DICT.es['it.baconTaco'] && (await cdp.eval(ES_LEAKS(enOnly))).length === 0);
 
+    // ---------- 6b. ingredient editing inside an open list, 320x568 Spanish ----------
+    await viewport(320, 568, true);
+    await load(hashOf('taco', (s) => { s.lang = 'es'; }));
+    await click('[data-ing="0"] > summary', 'ingredients summary');
+    check('320x568 Spanish: clicking the ingredients summary opens the list', await cdp.eval('document.querySelector(\'[data-ing="0"]\').open'));
+    const io = await cdp.eval(OVERFLOW);
+    const ismall = await cdp.eval(SMALL_TARGETS);
+    const ileaks = await cdp.eval(ES_LEAKS(enOnly));
+    check('320x568 Spanish open ingredient list: no overflow, 44px targets, no English left', io.scroll <= io.width && io.wide.length === 0 && ismall.length === 0 && ileaks.length === 0, `${io.wide.join(',')} ${ismall.slice(0, 4).join(';')} ${ileaks.join('|')}`);
+    await type('#f-menu-items-0-ingredients-0-cost', '0.2');
+    const ingExp = (() => { const s = presetState('taco'); s.menu.items[0].ingredients[0].cost = 0.2; return analyzeAll(s); })();
+    check('typing an ingredient cost updates its cost per serving and the item recipe cost exactly', (await text('[data-calc="ing-0-0"]')).endsWith(fmtMoney(0.2)) && (await text('[data-calc="item-0"]')).includes(fmtMoney(ingExp.menu.rows[0].recipe)), fmtMoney(ingExp.menu.rows[0].recipe));
+    await cdp.eval('document.getElementById("f-menu-items-0-ingredients-0-label").focus()');
+    const ingFails = [];
+    for (let i = 0; i < 14; i += 1) {
+      await key('Tab');
+      const f = await cdp.eval(FOCUS_PROBE);
+      if (!f.ok) ingFails.push(`${i}:${f.what}${f.covered ? ' covered' : ''}${f.onScreen ? '' : ' offscreen'}${f.ring ? '' : ' no-ring'}`);
+    }
+    check('320x568 Spanish: 14 Tab stops through the ingredient rows are on screen, uncovered and ringed', ingFails.length === 0, ingFails.slice(0, 4).join('; '));
+    await viewport(1440, 900);
+
+    // ---------- 6c. FDA boundaries typed into the real fields ----------
+    await load(hashOf('taco', (s) => { s.tab = 'safety'; }));
+    const pillIs = async (sel, word) => (await text(sel)).trim().startsWith(word);
+    const flips = [
+      ['#f-safety-holding-0-temp', '[data-calc="hold-0"]', '41.1', '41', 'cold holding 41.1 F fails, 41 F passes'],
+      ['#f-safety-holding-1-temp', '[data-calc="hold-1"]', '134.9', '135', 'hot holding 134.9 F fails, 135 F passes'],
+      ['#f-safety-grey', '[data-calc="tank"]', '45.99', '46', 'a 40 gal fresh tank with 45.99 gal waste fails, 46 gal passes'],
+      ['#f-safety-cooling-0-m70', '[data-calc="cool-0"]', '121', '120', 'cooling 70 F at 121 min fails stage 1, 120 min passes'],
+      ['#f-safety-cook-0-temp', '[data-calc="cook-0"]', '144.9', '145', 'whole-muscle pork at 144.9 F fails, 145 F passes'],
+      ['#f-safety-handwash', '[data-calc="handwash"]', '84.9', '85', 'handwash water 84.9 F fails, 85 F passes (FDA 2022)']
+    ];
+    for (const [field, pillSel, bad, good, label] of flips) {
+      await type(field, bad);
+      const failed = await pillIs(pillSel, DICT.en['st.fail']);
+      const stage = field.includes('cooling') ? (await text(pillSel)).includes(DICT.en['cool.v.stage1']) : true;
+      await type(field, good);
+      const passed = await pillIs(pillSel, DICT.en['st.pass']);
+      check(`typed boundary: ${label}`, failed && stage && passed, await text(pillSel));
+    }
+
     // ---------- 7. URL reload round trip and emoji name ----------
     await load(hashOf('coffee'));
     const truck = `${'x'.repeat(47)}\u{1F69A}`;
@@ -576,6 +618,8 @@ async function main() {
       const sheetText = await text('#print-sheet');
       const T = makeT(lang);
       check(`print ${label}: footer says ${synthetic ? 'synthetic illustrative preset' : 'user-entered data'} and shows the disclaimer`, sheetText.includes(T(synthetic ? 'foot.synthetic' : 'foot.user')) && !sheetText.includes(T(synthetic ? 'foot.user' : 'foot.synthetic')) && sheetText.includes(T('disclaimer')));
+      const dense = await cdp.eval(`document.getElementById('print-sheet').classList.contains('dense')`);
+      check(`print ${label}: ${synthetic ? 'preset sheet prints every word (no clamping)' : 'max-range sheet uses dense clamping'}`, dense === !synthetic);
       if (!synthetic) check(`print ${label}: worst-case content is on the sheet (48-character names, n/a cells)`, sheetText.includes(`${'W'.repeat(47)}\u{1F69A}`) && sheetText.includes(`${'A'.repeat(47)}\u{1F69A}`) && sheetText.includes(T('na')) && !/Infinity|NaN/.test(sheetText));
       const plist = await cdp.eval(svgProbe('#print-sheet svg.chart'));
       check(`print ${label}: chart labels inside and apart (getBBox)`, plist.length === 1 && plist.every((s) => s.n > 0 && s.zero === 0 && s.clipped.length === 0 && s.overlaps.length === 0), plist.map((s) => s.clipped.concat(s.overlaps).join('|')).join(''));

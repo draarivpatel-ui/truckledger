@@ -39,7 +39,7 @@ For each perishable it compares one batch prepped at open with two right-sized w
 - **Hold window:** food is usable for its hold window, for example 4 hours under time as a public health control (FDA Food Code 2022 3-501.19). Demand after a batch expires cannot be served from it. The tool warns when one batch, or even half a shift, outlasts the window.
 - **Outputs:** leftover pounds and kilograms, spoilage dollars, missed servings for both plans, and the net difference.
 - **CO2e is an educational estimate, not measured field data.** Avoided over-prep is source reduction. It is valued with the US EPA Waste Reduction Model, **WARM Version 16 (December 2023), Exhibit 1-1**, "Net Source Reduction Emissions for Current Mix of Inputs": food waste 3.66, non-meat 0.76 and meat only 15.10 metric tons CO2e per short ton. A short ton is 2,000 lb, so kg CO2e per lb = factor / 2.
-- **No negative savings.** When two waves do not leave less food (a busy day can make them prep more), the tool says "no savings" and never reports a negative "avoided" amount.
+- **No negative savings.** Pounds, dollars and CO2e are judged separately, and each "saved" figure appears only when it is positive. A busy day can make two waves prep more, and they can leave fewer pounds of a cheap food but more of an expensive one. The tool then says which way each figure went and never reports a negative "avoided" amount.
 
 ### 4. FDA Food Code 2022 mobile unit checks (`js/safety-engine.mjs`)
 
@@ -59,7 +59,7 @@ Every threshold is a named constant. Comparisons use tenths of a degree, whole m
 | Handwash sink water | at least 85 F (FDA 2022), or a stricter 100 F local rule | 5-202.12(A) |
 | Time as a public health control | 4 hours (used for hold windows) | 3-501.19 |
 
-The pre-shift readiness list names its real basis for each item: permit posted (8-304.11(A)), certified food protection manager (2-102.12), thermometer (4-302.12), handwash soap and towels (6-301.11, 6-301.12), and the fire code where the Food Code is silent (NFPA 10 and NFPA 96 for Class K and ABC extinguishers, NFPA 58 for propane). The commissary log is set by local ordinance.
+The pre-shift readiness list names its real basis for each item: permit posted (8-304.11(A)), certified food protection manager (2-102.12), thermometer (4-302.12), handwash soap and towels (6-301.11, 6-301.12), and the fire code where the Food Code is silent (NFPA 10, NFPA 96 and IFC 906.4 for the Class K extinguisher, NFPA 10 for the ABC extinguisher, NFPA 58 for propane). Every basis label is translated. The commissary log is set by local ordinance.
 
 Two rules read differently from common summaries, and the tool follows the Food Code text:
 
@@ -88,7 +88,7 @@ Rows from a preset are stored by stable ID, so switching language translates the
 
 ## Print
 
-**Print shift sheet** prints the "Daily Shift Economics & FDA Safety Sheet" on one US Letter page in the current language. It holds the KPIs, menu table, break-even, stress test, matrix chart, waste comparison, every safety check and the disclaimer. The sheet is never `aria-hidden`, so Chrome writes a tagged PDF. Long names are clamped to two printed lines but kept whole in the document.
+**Print shift sheet** prints the "Daily Shift Economics & FDA Safety Sheet" on one US Letter page in the current language. It holds the KPIs, menu table, break-even, stress test, matrix chart, waste comparison, every safety check and the disclaimer. The sheet is never `aria-hidden`, so Chrome writes a tagged PDF. Preset sheets print every word. Only a sheet with full lists or very long names switches to dense mode, which clamps names to two printed lines (and safety items to one) while keeping the full text in the document.
 
 ## Self-test
 
@@ -105,16 +105,17 @@ The browser audit:
 - **Clean browser:** it starts headless Chrome with a new empty profile in a `mkdtempSync` folder under the real OS temp dir. It closes Chrome with `Browser.close` and deletes the folder on exit, SIGINT or SIGTERM.
 - **Pages:** it covers 1440x900, 820x1180, 390x844 and 320x568, in English and Spanish, on every tab, rotating through all four presets, plus the max-range case.
 - **Layout and accessibility:** it checks horizontal overflow, 44 px touch targets, 4.5:1 text contrast, SVG chart labels (inside the viewBox and non-overlapping, by `getBBox`) and untranslated text. At 320x568 it walks 70 Spanish Tab stops and requires each one to be on screen, uncovered and showing a focus ring.
-- **Input and state:** it uses real pointer and keyboard input for tabs, language, presets, typing, invalid numbers, adding and removing rows, the reload round trip, the skip link and the emoji name.
+- **Input and state:** it uses real pointer and keyboard input for tabs, language, presets, typing, invalid numbers, adding and removing rows, the reload round trip, the skip link and the emoji name. It also opens an ingredient list at 320x568 in Spanish, edits a cost, and walks its Tab stops.
+- **FDA boundaries typed into the real fields:** it types 41.1 then 41 F (cold), 134.9 then 135 F (hot), 45.99 then 46 gal (waste tank), 121 then 120 min (cooling stage 1), 144.9 then 145 F (cooking) and 84.9 then 85 F (handwash), and each status must flip.
 - **Exports and import:** it checks that a CSV of hostile names is neutralized and matches the on-screen numbers. It checks the JSON download, and it refuses `__proto__` and `Infinity` imports with a Spanish reason.
 - **Print:** it requires 10 of 10 tagged one-page US Letter PDFs (4 presets x EN and ES, plus the max-range case in EN and ES). Each must have the correct synthetic or user-data footer.
 - **Errors:** it allows zero console errors, zero page errors and zero network errors.
 
 | Count | Value |
 | --- | --- |
-| Unit tests | 95 |
+| Unit tests | 96 |
 | Unit test files | 6 |
-| Browser audit checks | 206 |
+| Browser audit checks | 226 |
 
 `tests/readme-count.test.mjs` checks the first two rows against a real TAP run, and the browser audit checks the third.
 

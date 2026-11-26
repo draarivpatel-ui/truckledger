@@ -37,7 +37,7 @@ test('every dynamic key family is translated', () => {
     ...UNITS.map((x) => `unit.${x}`), ...SHIFT_KINDS.map((x) => `kind.${x}`), ...STRESS_PREP.map((x) => `prep.${x}`),
     ...WASTE_CATS.map((x) => `cat.${x}`), ...HOLD_MODES.map((x) => `mode.${x}`), ...COOK_CATS.map((x) => `cook.${x}`),
     ...HANDWASH_IDS.map((x) => `hw.${x}`), ...CHECK_IDS.map((x) => `chk.${x}`), ...['stage1', 'stage2', 'both', 'invalid'].map((x) => `cool.v.${x}`),
-    ...CHECKS.map(([id]) => `st.c.${id}`), 'lang.en', 'lang.es',
+    ...CHECKS.map(([id]) => `st.c.${id}`), ...CHECK_IDS.map((x) => `basis.${x}`), 'lang.en', 'lang.es',
     ...['json', 'size', 'format', 'version', 'forbiddenKey', 'unknownKey', 'missingKey', 'type', 'value', 'range', 'decimals', 'tooMany', 'tooLong'].map((x) => `imp.${x}`),
     ...['number', 'range', 'decimals', 'integer'].map((x) => `err.${x}`)
   ];

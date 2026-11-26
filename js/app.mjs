@@ -172,7 +172,7 @@ function safetyPanel() {
     </li>`).join('');
   const checks = CHECKLIST.map((c) => {
     const id = idFor(`safety.checks.${c.id}`);
-    return `<li><label class="check" for="${id}"><input type="checkbox" id="${id}" data-path="safety.checks.${c.id}" data-kind="bool"${s.checks[c.id] ? ' checked' : ''}><span>${esc(t(`chk.${c.id}`))}</span><span class="basis">${esc(c.basis === 'local' ? t('basis.local') : c.basis)}</span></label></li>`;
+    return `<li><label class="check" for="${id}"><input type="checkbox" id="${id}" data-path="safety.checks.${c.id}" data-kind="bool"${s.checks[c.id] ? ' checked' : ''}><span>${esc(t(`chk.${c.id}`))}</span><span class="basis">${esc(t(`basis.${c.id}`))}</span></label></li>`;
   }).join('');
   return `<h2 class="sr-only">${esc(t('tab.safety'))}</h2>
     <p class="notice" role="note">${esc(t('disclaimer'))}</p>
@@ -278,7 +278,14 @@ function wasteMessage(a) {
   const w = a.waste;
   const parts = [];
   if (w.noSavings) parts.push(`<p class="alert alert-warn">${esc(t('waste.noSavings'))}</p>`);
-  else parts.push(`<p class="alert alert-ok" id="waste-alert">${esc(t('waste.saved', { lb: fmtNum(w.savedLb, 1), kg: fmtNum(w.savedKg, 1), usd: fmtMoney(w.savedCost), co2: w.co2eKg === null ? t('na') : fmtNum(w.co2eKg, 1) }))}</p>`);
+  else {
+    let msg;
+    if (w.savedLb !== null && w.savedCost !== null) msg = t('waste.saved', { lb: fmtNum(w.savedLb, 1), kg: fmtNum(w.savedKg, 1), usd: fmtMoney(w.savedCost) });
+    else if (w.savedLb !== null) msg = t('waste.savedLbOnly', { lb: fmtNum(w.savedLb, 1), kg: fmtNum(w.savedKg, 1), usd: fmtMoney(-w.netCost) });
+    else msg = t('waste.savedCostOnly', { usd: fmtMoney(w.savedCost), lb: fmtNum(-w.netLb, 1), kg: fmtNum(-w.netLb * 0.45359237, 1) });
+    const co2 = w.co2eKg === null ? t('waste.co2none') : t('waste.co2', { co2: fmtNum(w.co2eKg, 1) });
+    parts.push(`<p class="alert ${w.savedCost !== null && w.savedLb !== null ? 'alert-ok' : 'alert-warn'}" id="waste-alert">${esc(msg)} ${esc(co2)}</p>`);
+  }
   const over = w.lines.map((l, i) => (l.singleOverHold ? rowName(state.waste.lines[i], t, 'row.line', i) : null)).filter(Boolean);
   if (over.length) parts.push(`<p class="alert alert-warn">${esc(t('waste.overHold', { list: over.join(', ') }))}</p>`);
   const over2 = w.lines.map((l, i) => (l.twoOverHold ? rowName(state.waste.lines[i], t, 'row.line', i) : null)).filter(Boolean);
@@ -334,7 +341,12 @@ function renderPrint(a, report) {
   const safety = sec('safety').rows;
   const fails = safety.filter((r) => r[4] !== t('st.pass'));
   const passes = safety.filter((r) => r[4] === t('st.pass'));
-  const dense = safety.length > 20 ? ' ps-dense' : '';
+  // Dense mode (clamped names and alerts) only for sheets that would not fit otherwise: full lists
+  // or very long names. Preset sheets print every word.
+  const names = [['menu.items', 'row.item'], ['waste.lines', 'row.line'], ['safety.holding', 'row.hold'], ['safety.cooling', 'row.cool'], ['safety.cook', 'row.cook']].flatMap(([p, k]) => getIn(p).map((r, i) => rowName(r, t, k, i)));
+  const sheetDense = state.menu.items.length > 6 || state.shift.shifts.length > 7 || state.waste.lines.length > 5 || safety.length > 24 || names.some((n) => Array.from(n).length > 40);
+  sheet.className = `print-sheet${sheetDense ? ' dense' : ''}`;
+  const dense = sheetDense && safety.length > 20 ? ' ps-dense' : '';
   const item = (r) => `<li class="clamp"><span class="ps-st">${esc(r[4])}</span> ${esc(r[0])}${r[1] ? `: ${esc(r[1])}` : ''}</li>`;
   sheet.innerHTML = `<header class="ps-head"><h1 id="ps-title">${esc(t('ps.title'))}</h1>
       <p class="ps-meta"><span>${esc(t('csv.truck'))}: ${esc(report.truck)}</span><span>${esc(t('csv.preset'))}: ${esc(t(`preset.${state.preset}`))}</span></p></header>
@@ -347,7 +359,7 @@ function renderPrint(a, report) {
       </div>
       <div class="ps-col">
         <figure class="ps-fig">${matrixChart(matrixArgs(a, 'print-matrix'))}</figure>
-        <h2>${esc(t('csv.waste'))}</h2>${ptable([t('col.perishable'), t('col.singleLeft'), t('col.twoLeft'), t('kpi.wasteSaved')], wasteRows)}${wasteMessage(a).replace(' id="waste-alert"', '')}
+        <h2>${esc(t('csv.waste'))}</h2>${ptable([t('col.perishable'), t('col.singleLeft'), t('col.twoLeft'), t('col.netSpoil')], wasteRows)}${wasteMessage(a).replace(' id="waste-alert"', '')}
         <h2>${esc(t('csv.safety'))}</h2>
         <p class="ps-sub">${esc(t('ps.safetyFails'))} (${fails.length})</p><ul class="ps-safety${dense}">${fails.map(item).join('')}</ul>
         <p class="ps-sub">${esc(t('ps.safetyPass'))} (${passes.length})</p><ul class="ps-safety ps-pass${dense}">${passes.map(item).join('')}</ul>
