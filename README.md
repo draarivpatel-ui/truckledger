@@ -70,7 +70,7 @@ Two rules read differently from common summaries, and the tool follows the Food 
 
 All four presets are synthetic and illustrative.
 
-1. **Breakfast & Street Taco Truck (Houston Commuter Route).** A rainy second shift and low starting cash show the shift-1 cash shortfall that a profitable week would otherwise hide.
+1. **Breakfast & Street Taco Truck (City Commuter Route).** A rainy second shift and low starting cash show the shift-1 cash shortfall that a profitable week would otherwise hide.
 2. **Gourmet Grilled Cheese & Soup Truck (Weekend Festival).** It has a `$250` festival permit, a fresh and waste tank pair that fails the 115% rule, a stage-1 soup cooling violation and a missing Class K extinguisher.
 3. **Iced Coffee & Pastry Cart (Morning Campus/Park).** It uses the two-wave prep policy in its stress test and has a cream caddy holding at 42 F.
 4. **BBQ Brisket & Sides Trailer (High-Prep Catering).** It has a brisket cooling log that passes stage 1 but fails stage 2, chicken under 165 F, and the heaviest prep waste of the four.

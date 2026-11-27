@@ -21,7 +21,7 @@ const cook = (key, cat, temp, holdSec = null, reheatMin = null) => ({ key, label
 const checks = (over = {}) => ({ permit: true, commissary: true, cfpm: true, thermo: true, soap: true, classK: true, abc: true, propane: true, ...over });
 
 const BUILDERS = {
-  // 1. Breakfast and street tacos on a Houston weekday commuter route.
+  // 1. Breakfast and street tacos on a city weekday commuter route.
   taco: () => ({
     menu: {
       cardPct: 2.6, cardFixed: 0.1, cardShare: 85, itemsPerOrder: 2.2, target: 32,
