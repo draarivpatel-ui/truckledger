@@ -83,7 +83,7 @@ export function analyzeLine(line, p) {
   const perLb = kgCO2ePerLb(line.cat);
   const avoidedProductionLb = Math.max(0, productionDeltaLb);
   const reducedDiscardLb = Math.max(0, savedLb);
-  const sourceReductionCo2eKg = avoidedProductionLb * perLb;
+  const sourceReductionCo2eKg = perLb === null ? null : avoidedProductionLb * perLb;
   return {
     single,
     two,
@@ -115,13 +115,13 @@ export function analyzeWaste(waste, demandOverride) {
   const savedCost = singleSpoil - twoSpoil;
   const avoidedProductionLb = sum((l) => l.avoidedProductionLb);
   const reducedDiscardLb = sum((l) => l.reducedDiscardLb);
-  const sourceReductionCo2eKg = sum((l) => l.sourceReductionCo2eKg);
+  const sourceReductionCo2eKg = lines.some((l) => l.sourceReductionCo2eKg === null) ? null : sum((l) => l.sourceReductionCo2eKg);
   // Pounds, dollars and CO2e are judged separately: two waves can leave fewer pounds of a cheap
   // food but more of an expensive one, so each "saved" figure is shown only when it is positive.
   const lbSaved = Math.round(savedLb * 1000) > 0;
   const costSaved = Math.round(savedCost * 100) > 0;
   const productionSaved = Math.round(avoidedProductionLb * 1000) > 0;
-  const co2Saved = Math.round(sourceReductionCo2eKg * 1000) > 0;
+  const co2Saved = sourceReductionCo2eKg !== null && Math.round(sourceReductionCo2eKg * 1000) > 0;
   const noSavings = !lbSaved && !costSaved && !productionSaved;
   return {
     lines,

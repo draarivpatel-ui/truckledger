@@ -83,7 +83,7 @@ Rows from a preset are stored by stable ID, so switching language translates the
 - **URL hash.** Every setting is saved as `#v=1&...` with plain decimals. Text is cut by code point (`Array.from(str).slice(0, 48)`), so an emoji is never split. Lone surrogates and control characters are replaced or dropped. Labels are percent-encoded, so `; , | :` can never break the structure. A bad value falls back to the preset value. A row cannot point at an arbitrary UI string. The skip link is handled in JavaScript, so keyboard users never wipe the hash.
 - **Provenance is derived.** The footer says "Synthetic illustrative preset" only when the data matches the named preset exactly. Any edit, import or crafted link prints "User-entered or imported shift data" instead.
 - **JSON scenarios** are refused if they contain `__proto__`, `constructor` or `prototype` at any depth, unknown or missing keys, wrong types, non-finite numbers (`1e400` parses to `Infinity`), extra decimals, out-of-range values, lists that are too long, or more than 256 KB.
-- **CSV export** is UTF-8 with a BOM. Only numbers this app produced and that match `^-?\d+(\.\d+)?$` are written bare. Every text cell is quoted. A text cell is prefixed with an apostrophe when it starts with `=`, `+`, `-`, `@`, tab, carriage return or their fullwidth forms. This also applies when one of those characters hides behind spaces, no-break spaces, zero-width characters, the BOM or any other format (Cf) character. CSV numbers are the same rounded values shown on screen, and infeasible values are the same `n/a` label.
+- **CSV export** is UTF-8 with a BOM. Only numbers this app produced and that match `^-?\d+(\.\d+)?$` are written bare. Every text cell is quoted. A text cell is prefixed with an apostrophe when it starts with `=`, `+`, `-`, `@`, tab, carriage return or their fullwidth forms, except that numeric-looking text such as `-12.50` is not a formula and is left unchanged. Neutralization also applies when one of those characters hides behind spaces, no-break spaces, zero-width characters, the BOM or any other format (Cf) character. CSV numbers are the same rounded values shown on screen, and infeasible values are the same `n/a` label.
 - **Content Security Policy** allows only same-origin scripts and styles, with no inline script or style attributes and no network access.
 
 ## Print
@@ -113,7 +113,7 @@ The browser audit:
 
 | Count | Value |
 | --- | --- |
-| Unit tests | 103 |
+| Unit tests | 108 |
 | Unit test files | 6 |
 | Browser audit checks | 234 |
 

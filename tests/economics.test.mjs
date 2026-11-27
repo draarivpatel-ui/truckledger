@@ -240,3 +240,62 @@ test('a ledger that would pass 2^53 cents is reported infeasible, never rounded'
   assert.equal(r.overflow, true);
   assert.equal(r.minCash, null);
 });
+
+test('hostile menu numbers fail closed instead of throwing or inventing totals', () => {
+  const nanPrice = analyzeMenu(menuOf([item(NaN, 0, 5, [ing(1, 1)])]));
+  assert.equal(nanPrice.rows[0].cm, null);
+  assert.equal(nanPrice.rows[0].mixPct, 100);
+  assert.equal(nanPrice.revenue, null);
+  assert.equal(nanPrice.orderCM, null);
+  assert.equal(nanPrice.contribution, null);
+
+  for (const badUnits of [NaN, -1, 1.5, Infinity]) {
+    const m = analyzeMenu(menuOf([item(5, 0, badUnits, [ing(1, 1)])]));
+    assert.equal(m.rows[0].cm, 4);
+    assert.equal(m.rows[0].mixPct, null);
+    assert.equal(m.rows[0].cls, null);
+    assert.equal(m.totalUnits, null);
+    assert.equal(m.avgCM, null);
+    assert.equal(m.orderCM, null);
+    assert.equal(m.revenue, null);
+  }
+
+  const badIngredient = analyzeMenu(menuOf([item(5, 0, 5, [ing(1, NaN)])]));
+  assert.equal(badIngredient.rows[0].recipe, null);
+  assert.equal(badIngredient.rows[0].cm, null);
+  assert.equal(badIngredient.contribution, null);
+});
+
+test('daily overhead refuses non-finite or impossible inputs without throwing', () => {
+  const good = { commissary: 900, days: 22, propane: 18, generator: 14, permit: 5, crewHours: 12, wage: 15, other: 25 };
+  for (const [key, value] of [['days', 0], ['days', 1.5], ['wage', NaN], ['propane', -1], ['crewHours', Infinity]]) {
+    const oh = dailyOverhead(shiftOf({ ...good, [key]: value }));
+    assert.equal(oh.total, null, `${key}=${value}`);
+  }
+  const partial = dailyOverhead(shiftOf({ ...good, wage: NaN }));
+  near(partial.commissaryDaily, 900 / 22);
+  assert.equal(partial.labor, null);
+  const s = analyzeShift(menuOf([item(10, 0, 10, [ing(2, 1)])]), shiftOf({ ...good, wage: NaN }));
+  assert.equal(s.breakEven, null);
+});
+
+test('stress test refuses non-finite or negative inputs instead of coercing them to zero', () => {
+  const menu = menuOf([item(10, 0, 100, [ing(2, 1)])]);
+  for (const [name, mutate] of [
+    ['start cash', (s) => { s.startCash = NaN; }],
+    ['traffic', (s) => { s.shifts[0].pct = NaN; }],
+    ['negative traffic', (s) => { s.shifts[0].pct = -1; }],
+    ['overhead', (s) => { s.other = NaN; }]
+  ]) {
+    const shift = shiftOf({ startCash: 100, shifts: [{ kind: 'normal', pct: 100 }] });
+    mutate(shift);
+    const r = stressTest(menu, shift);
+    assert.equal(r.feasible, false, name);
+    assert.equal(r.invalid, true, name);
+    assert.equal(r.minCash, null, name);
+    assert.equal(r.endCash, null, name);
+  }
+  const spoil = stressTest(menu, shiftOf({ shifts: [{ kind: 'normal', pct: 100 }] }), () => NaN);
+  assert.equal(spoil.feasible, false);
+  assert.equal(spoil.invalid, true);
+});

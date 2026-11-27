@@ -257,3 +257,30 @@ test('mixed result: fewer pounds but more dollars thrown away never shows negati
   near(w.netLb, 49.75 - 0.25);
   near(w.netCost, 49.75 * 0.1 - 0.25 * 1000);
 });
+
+test('an unknown waste category propagates n/a CO2e instead of silently meaning zero', () => {
+  const a = analyzeLine(line({ cat: 'plutonium' }), P());
+  assert.equal(a.sourceReductionCo2eKg, null);
+  assert.equal(a.co2eKg, null);
+  const w = analyzeWaste({ ...P(), lines: [line({ cat: 'plutonium' })] });
+  assert.equal(w.sourceReductionCo2eKg, null);
+  assert.equal(w.co2eKg, null);
+  assert.ok(w.savedLb > 0, 'the physical waste calculation still appears');
+});
+
+test('safety checks fail closed on impossible modes, rules and negative times', () => {
+  const h = checkHolding({ mode: 'warm', temp: 200 });
+  assert.equal(h.status, 'fail');
+  assert.equal(h.valid, false);
+  assert.equal(h.limit, null);
+  const hw = checkHandwash(90, 'bad-rule');
+  assert.equal(hw.status, 'fail');
+  assert.equal(hw.valid, false);
+  assert.equal(hw.limit, null);
+  const cool = checkCooling({ m70: -1, m41: 20 });
+  assert.equal(cool.valid, false);
+  assert.equal(cool.violation, 'invalid');
+  const reheat = checkCook({ cat: 'reheat', temp: 165, holdSec: 15, reheatMin: -1 });
+  assert.equal(reheat.status, 'fail');
+  assert.equal(reheat.reheatTimePass, false);
+});

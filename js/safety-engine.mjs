@@ -42,6 +42,7 @@ export function inDangerZone(tempF) {
 }
 
 export function checkHolding(r) {
+  if (r.mode !== 'cold' && r.mode !== 'hot') return { valid: false, pass: false, status: 'fail', violation: 'invalid', danger: false, limit: null, section: '3-501.16' };
   if (!measured(r.temp)) return { ...pendingBase('3-501.16'), danger: false, limit: r.mode === 'cold' ? COLD_MAX_F : HOT_MIN_F };
   const t = tenths(r.temp);
   const pass = r.mode === 'cold' ? t <= COLD_MAX_F * 10 : t >= HOT_MIN_F * 10;
@@ -54,7 +55,7 @@ export function checkHolding(r) {
 // which is how 3-501.14(A)(2) is written. A log where 41 F comes before 70 F is invalid.
 export function checkCooling(r) {
   if (!measured(r.m70) || !measured(r.m41)) return { ...pendingBase('3-501.14'), stage1: null, stage2: null, stage2Allowance: null };
-  if (r.m41 < r.m70) return { valid: false, pass: false, status: 'fail', stage1: null, stage2: null, violation: 'invalid', stage2Allowance: null, section: '3-501.14' };
+  if (r.m41 < r.m70 || r.m70 < 0 || r.m41 < 0) return { valid: false, pass: false, status: 'fail', stage1: null, stage2: null, violation: 'invalid', stage2Allowance: null, section: '3-501.14' };
   const stage1 = r.m70 <= COOL_STAGE1_MIN;
   const stage2 = r.m41 <= COOL_TOTAL_MIN;
   const violation = !stage1 && !stage2 ? 'both' : !stage1 ? 'stage1' : !stage2 ? 'stage2' : null;
@@ -86,7 +87,7 @@ export function checkCook(r) {
   }
   const tempPass = tenths(r.temp) >= rule.minF * 10;
   const holdPass = !needsHold || r.holdSec >= rule.minSec;
-  const reheatTimePass = !needsReheatTime || r.reheatMin <= REHEAT_MAX_MIN;
+  const reheatTimePass = !needsReheatTime || (r.reheatMin >= 0 && r.reheatMin <= REHEAT_MAX_MIN);
   const pass = tempPass && holdPass && reheatTimePass;
   return { pass, status: pass ? 'pass' : 'fail', violation: pass ? null : 'fail', limit: rule.minF, section: rule.section, hold: rule.hold, missing, tempPass, holdPass, reheatTimePass };
 }
@@ -111,7 +112,8 @@ export function checkTanks(fresh, grey) {
 }
 
 export function checkHandwash(tempF, rule) {
-  const min = HANDWASH_RULES[rule] ?? HANDWASH_RULES.fda2022;
+  if (!Object.prototype.hasOwnProperty.call(HANDWASH_RULES, rule)) return { valid: false, pass: false, status: 'fail', violation: 'invalid', limit: null, section: '5-202.12' };
+  const min = HANDWASH_RULES[rule];
   if (!measured(tempF)) return { ...pendingBase('5-202.12'), limit: min };
   const pass = tenths(tempF) >= min * 10;
   return { pass, status: pass ? 'pass' : 'fail', violation: pass ? null : 'fail', limit: min, section: '5-202.12' };
