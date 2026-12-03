@@ -10,7 +10,7 @@ const ROWS = [
   ['lang.en', 'English', 'Inglés'],
   ['lang.es', 'Spanish', 'Español'],
   ['preset.label', 'Preset', 'Escenario'],
-  ['preset.taco', 'Breakfast & Street Taco Truck (Houston Commuter Route)', 'Camión de tacos de desayuno y callejeros (ruta de viajeros en Houston)'],
+  ['preset.taco', 'Breakfast & Street Taco Truck (City Commuter Route)', 'Camión de tacos de desayuno y callejeros (ruta de viajeros en la ciudad)'],
   ['preset.grilled', 'Gourmet Grilled Cheese & Soup Truck (Weekend Festival)', 'Camión gourmet de sándwiches de queso y sopa (festival de fin de semana)'],
   ['preset.coffee', 'Iced Coffee & Pastry Cart (Morning Campus/Park)', 'Carrito de café helado y repostería (campus o parque por la mañana)'],
   ['preset.bbq', 'BBQ Brisket & Sides Trailer (High-Prep Catering)', 'Remolque de brisket BBQ y guarniciones (catering de mucha preparación)'],
