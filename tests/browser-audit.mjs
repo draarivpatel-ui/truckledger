@@ -405,15 +405,24 @@ async function main() {
     await viewport(320, 568, true);
     await load(hashOf('taco', (s) => { s.lang = 'es'; s.tab = 'safety'; }));
     await cdp.eval('document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0)');
+    const tabbableCount = await cdp.eval(`(() => {
+      const sel = 'a[href], button, input, select, textarea, summary, [tabindex]';
+      return [...document.querySelectorAll(sel)].filter((el) => {
+        if (el.disabled || el.hidden || el.closest('[hidden]') || el.tabIndex < 0) return false;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden';
+      }).length;
+    })()`);
     const tabFails = [];
     let tabSteps = 0;
-    for (let i = 0; i < 70; i += 1) {
+    for (let i = 0; i < tabbableCount; i += 1) {
       await key('Tab');
       const f = await cdp.eval(FOCUS_PROBE);
       tabSteps += 1;
       if (!f.ok) tabFails.push(`${i}:${f.what}${f.covered ? ' covered' : ''}${f.onScreen ? '' : ' offscreen'}${f.ring ? '' : ' no-ring'}`);
     }
-    check(`320x568 Spanish: ${tabSteps} Tab stops are each on screen, uncovered and show a focus ring`, tabFails.length === 0, tabFails.slice(0, 5).join('; '));
+    check(`320x568 Spanish: ${tabSteps} of ${tabbableCount} Tab stops are each on screen, uncovered and show a focus ring`, tabSteps === tabbableCount && tabbableCount >= 50 && tabFails.length === 0, tabFails.slice(0, 5).join('; '));
     await viewport(1440, 900);
 
     // ---------- 2b. language switcher focus ring at 390px ----------
