@@ -32,9 +32,12 @@ test('no file contains an internal machine path', () => {
   assert.deepEqual(bad, []);
 });
 
-test('runtime files make no external requests (only the SVG namespace URI appears)', () => {
+test('runtime files make no external requests (only the SVG namespace URI and social metadata URLs appear)', () => {
   for (const rel of runtime) {
-    const src = read(rel).replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '');
+    const withoutSocialMetadata = rel === 'index.html'
+      ? read(rel).replace(/<meta\s+[^>]*(?:og:|twitter:)[^>]*>/g, '')
+      : read(rel);
+    const src = withoutSocialMetadata.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '');
     assert.ok(!/https?:\/\//.test(src), `${rel} has a URL`);
     assert.ok(!/@import|url\(\s*['"]?(?!data:)/.test(src) || rel.endsWith('.mjs'), `${rel} loads a resource`);
   }
