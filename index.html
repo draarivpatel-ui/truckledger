@@ -9,7 +9,12 @@
 <meta property="og:title" content="TruckLedger: food truck unit economics, prep waste and FDA safety">
 <meta property="og:description" content="Offline planning workbench for menu margins, break-even cash flow, prep waste reduction, and FDA Food Code 2022 safety checks.">
 <meta property="og:type" content="website">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="docs/og-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="TruckLedger above the fold: the problem statement, the Run 30s Judge Demo button and the shift summary tiles.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="docs/og-preview.png">
 <meta name="twitter:title" content="TruckLedger: food truck unit economics, prep waste and FDA safety">
 <meta name="twitter:description" content="Offline bilingual planning for food truck margins, break-even cash flow, prep waste, and FDA safety readiness.">
 <title>TruckLedger: food truck unit economics, prep waste and FDA safety</title>
@@ -35,6 +40,18 @@
   </header>
 
   <main id="main" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-problem">
+      <p class="problem" id="hero-problem" data-i18n="hero.problem">Most food trucks price the menu, plan the cash and check temperatures in separate spreadsheets, so a losing item, a shift that runs out of cash or a danger-zone reading shows up only after it has cost money.</p>
+      <div class="hero-action">
+        <button type="button" class="btn btn-demo" id="btn-demo" aria-controls="demo-card" data-i18n="btn.demo">Run 30s Judge Demo</button>
+        <p class="hero-hint" data-i18n="hero.hint">One click, 30 seconds, six live edits. Your own numbers are restored at the end.</p>
+      </div>
+    </section>
+    <section id="demo-card" class="demo-card" aria-live="polite" aria-labelledby="demo-title" hidden>
+      <h2 id="demo-title" data-i18n="demo.title">Live proof</h2>
+      <p class="demo-count" id="demo-count" aria-hidden="true"></p>
+      <ol class="demo-log" id="demo-log"></ol>
+    </section>
     <div class="name-row">
       <div class="field">
         <label for="f-name" data-i18n="f.truckName">Truck name</label>

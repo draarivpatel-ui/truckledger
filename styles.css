@@ -59,6 +59,25 @@ p { margin: 0 0 .6rem; }
 .seg-btn + .seg-btn { border-left: 1.5px solid var(--ink); }
 .seg-btn[aria-pressed="true"] { background: var(--ink); color: var(--card); }
 
+/* ---------- above the fold: problem, demo button, live proof ---------- */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 28px; margin-top: 16px; padding: 16px 20px; border-radius: 10px; background: var(--ink); color: var(--card); }
+.problem { margin: 0; max-width: 68ch; font-size: 1.05rem; line-height: 1.45; }
+.hero-action { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.btn-demo { min-height: 48px; padding: 11px 20px; font-size: 1rem; border-color: var(--card); background: var(--accent); color: #fff; white-space: nowrap; }
+.btn-demo:hover { background: #c2470f; }
+.hero-hint { margin: 0; max-width: 26ch; font-size: .85rem; color: var(--line); }
+.demo-card { margin-top: 12px; padding: 14px 16px 6px; border: 1.5px solid var(--ink); border-left: 6px solid var(--accent); border-radius: 8px; background: var(--card); }
+.demo-card h2 { margin: 0; font-size: 1.05rem; }
+.demo-count { margin: 0 0 4px; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.demo-log { list-style: none; margin: 0; padding: 0; }
+.demo-log li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 0; border-top: 1px dotted var(--line); }
+.demo-log li:first-child { border-top: 0; }
+.demo-name { margin: 0 0 2px; font-weight: 700; }
+.demo-text { margin: 0; overflow-wrap: anywhere; }
+.demo-log li.is-now .demo-name { color: var(--accent); }
+@keyframes demo-flash { 0% { outline: 3px solid var(--accent); outline-offset: 2px; } 70% { outline: 3px solid var(--accent); outline-offset: 2px; } 100% { outline: 3px solid transparent; outline-offset: 2px; } }
+.demo-flash { animation: demo-flash 2.2s ease-out; }
+
 .name-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin: 16px 0 12px; }
 .name-row .field { flex: 1 1 280px; max-width: 520px; }
 .badge { margin: 0; padding: 8px 12px; border-radius: 999px; font-size: .9rem; font-weight: 600; border: 1.5px dashed currentColor; }
@@ -204,6 +223,10 @@ dialog::backdrop { background: rgb(31 26 20 / .55); }
   .tabs { border-bottom: 0; }
   .top-controls, .field-inline { width: 100%; }
   #preset-select { max-width: 100%; }
+  .hero { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .hero-action { width: 100%; }
+  .btn-demo { width: 100%; white-space: normal; }
+  .hero-hint { max-width: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

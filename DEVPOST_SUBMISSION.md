@@ -11,6 +11,8 @@ TruckLedger is an offline bilingual workbench that helps a food truck owner see 
 
 ## 60-second judge demo script
 
+0. **One click, 0 to 30 seconds:** Open the live demo and press **Run 30s Judge Demo** above the fold. The page edits its own scenario in six steps (a price, the starting cash, a holding temperature) and prints each engine result into the **Live proof** card, then restores the original numbers. The steps below explain the same panels by hand.
+
 1. **0 to 8 seconds:** Open the live demo. In **Preset**, choose **BBQ Brisket & Sides Trailer (High-Prep Catering)**. Point to the **Shift summary** tiles for **Break-even orders**, **Lowest cash point**, **Spoilage saved by two waves**, and **Safety items to fix**.
 2. **8 to 20 seconds:** On **Menu economics**, show each item's recipe cost, packaging, card fee, contribution margin, food cost percentage, and the **Menu engineering matrix** with Star, Plowhorse, Puzzle, and Dog classes.
 3. **20 to 32 seconds:** Open **Shift and stress test**. Show daily overhead, the rain, slow, normal, busy, and event shift rows, and the cash chart. Explain that the ledger uses whole cents and flags the first cash shortfall even when later shifts recover.

@@ -22,6 +22,7 @@ import { PRESET_IDS, TABS, maxRangeBody } from '../js/presets.mjs';
 import { DICT, makeT } from '../js/i18n.mjs';
 import { parseCSV, STRICT_NUMBER } from '../js/export.mjs';
 import { analyzeAll } from '../js/model.mjs';
+import { createDemo } from '../js/demo.mjs';
 import { fmtMoney, fmtNum } from '../js/numbers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -736,6 +737,70 @@ async function main() {
     check(`${onePage}/${printCases.length} print PDFs are one tagged US Letter page`, onePage === printCases.length && printCases.length === 10);
     await viewport(1440, 900);
     await sleep(300);
+
+    // ---------- 13. judge demo: one click, six engine-backed steps, then a full restore ----------
+    const demoStart = presetState('taco');
+    demoStart.tab = 'shift';
+    const demoHash = serializeHash(demoStart);
+    const say = (step, lang = 'en') => step.text.map((p) => makeT(lang)(p.key, p.vars)).join(' ');
+    const demoReplay = (lang) => { const d = createDemo(demoStart); const out = []; while (!d.done) out.push(d.step(makeT(lang))); return out; };
+    const expected = demoReplay('en');
+    const cardTexts = () => cdp.eval(`[...document.querySelectorAll('#demo-log li')].map((li) => ({ name: li.querySelector('.demo-name').textContent, text: li.querySelector('.demo-text').textContent }))`);
+    const waitFor = async (expression, limitMs) => {
+      for (let i = 0; i < limitMs / 100; i += 1) { if (await cdp.eval(expression)) return true; await sleep(100); }
+      return false;
+    };
+    const fold = async (label, w, hgt, mobile) => {
+      await viewport(w, hgt, mobile);
+      await load(demoHash);
+      const f = await cdp.eval(`(() => { const b = (s) => document.querySelector(s).getBoundingClientRect().bottom; return { problem: b('#hero-problem'), button: b('#btn-demo'), kpis: document.querySelector('#kpis').getBoundingClientRect().top, h: innerHeight }; })()`);
+      check(`${label}: the problem statement, the demo button and the shift summary are above the fold`, f.problem <= f.h && f.button <= f.h && f.kpis <= f.h, `${Math.round(f.problem)}/${Math.round(f.button)}/${Math.round(f.kpis)} of ${f.h}`);
+    };
+    await fold('1440x900', 1440, 900, false);
+    await fold('390x844', 390, 844, true);
+    await viewport(1440, 900);
+    await load(demoHash);
+    check('the demo button is type=button and the proof card is aria-live=polite, hidden until a run starts', (await attr('#btn-demo', 'type')) === 'button' && (await attr('#demo-card', 'aria-live')) === 'polite' && (await cdp.eval('document.getElementById("demo-card").hidden')) && (await cdp.eval('document.documentElement.dataset.demo')) === 'idle');
+    const demoT0 = Date.now();
+    await click('#btn-demo', 'Run 30s Judge Demo');
+    const firstLine = await cardTexts();
+    check('one click starts the demo at once: the card opens with step 1 and the sentence the engine computes in Node', firstLine.length === 1 && firstLine[0].text === say(expected[0]) && firstLine[0].name === expected[0].name && (await text('#btn-demo')) === DICT.en['btn.demoStop'] && (await cdp.eval('document.documentElement.dataset.demo')) === 'running', JSON.stringify(firstLine[0]));
+    await waitFor(`document.querySelectorAll('#demo-log li').length >= 2`, 8000);
+    const d2 = createDemo(demoStart);
+    d2.step(makeT('en'));
+    d2.step(makeT('en'));
+    const mid = analyzeAll(d2.state);
+    const shown = { price: await value('#f-menu-items-0-price'), tab: await cdp.eval('document.querySelector("[role=tab][aria-selected=true]").id'), be: await cdp.eval(`[...document.querySelectorAll('.kpi')][1].querySelector('.kpi-value').textContent`) };
+    check('step 2 edits the real price field, switches to the menu tab and moves the break-even tile to the engine value', shown.price === '3.75' && shown.tab === 'tab-menu' && shown.be === fmtNum(mid.shift.breakEven, 0), JSON.stringify(shown));
+    const finished = await waitFor(`document.documentElement.dataset.demo === 'done'`, 45000);
+    const demoElapsed = Date.now() - demoT0;
+    const lines = await cardTexts();
+    check(`the demo runs six steps in about 30 seconds and every line equals the Node replay (${Math.round(demoElapsed / 1000)} s)`, finished && lines.length === 6 && lines.every((l, i) => l.name === expected[i].name && l.text === say(expected[i])) && demoElapsed >= 24000 && demoElapsed <= 40000, lines.map((l, i) => (l.text === say(expected[i]) ? 'ok' : `line ${i + 1} differs`)).join(', '));
+    await settle();
+    check('after the demo the URL hash and the open tab are back byte for byte and the button offers a new run', (await cdp.eval('location.hash')) === demoHash && (await attr('#tab-shift', 'aria-selected')) === 'true' && (await text('#btn-demo')) === DICT.en['btn.demo']);
+    const cardLayout = async (label, w, hgt, mobile) => {
+      await viewport(w, hgt, mobile);
+      const o = await cdp.eval(OVERFLOW);
+      const small = await cdp.eval(SMALL_TARGETS);
+      const c = await cdp.eval(CONTRAST);
+      check(`${label}: the open proof card has no overflow, 44px targets and 4.5:1 contrast`, o.scroll <= o.width && o.wide.length === 0 && small.length === 0 && c.bad.length === 0, `${o.wide.join(',')} ${small.slice(0, 3).join('; ')} ${c.bad.join('; ')}`);
+    };
+    await cardLayout('1440x900', 1440, 900, false);
+    await cardLayout('320x568', 320, 568, true);
+    await click('.seg-btn[data-lang="es"]', 'ES after the demo');
+    const esLines = await cardTexts();
+    check('switching to Spanish retranslates the finished proof card', esLines.length === 6 && esLines.every((l, i) => l.text === say(demoReplay('es')[i], 'es')), esLines.map((l, i) => (l.text === say(demoReplay('es')[i], 'es') ? 'ok' : `line ${i + 1} differs`)).join(', '));
+    await viewport(1440, 900);
+    const esHash = hashOf('taco', (s) => { s.lang = 'es'; });
+    await load(esHash);
+    await click('#btn-demo', 'Run demo in Spanish');
+    await sleep(400);
+    const esLeaks = await cdp.eval(ES_LEAKS(enOnly));
+    const esFirst = await cardTexts();
+    check('the Spanish demo shows step 1 in Spanish and leaves no English text', esLeaks.length === 0 && esFirst.length === 1 && esFirst[0].text === say(demoReplay('es')[0], 'es'), `${esLeaks.join(' | ')} ${esFirst[0]?.text}`);
+    await click('#btn-demo', 'Stop demo');
+    await settle();
+    check('Stop ends the run, restores the hash and says so in Spanish', (await cdp.eval('location.hash')) === esHash && (await cdp.eval('document.documentElement.dataset.demo')) === 'done' && (await cardTexts()).at(-1).name === DICT.es['demo.stopped.name'], JSON.stringify((await cardTexts()).at(-1)));
     check('zero console errors or warnings', errors.console.length === 0, errors.console.slice(0, 3).join(' | '));
     check('zero page exceptions', errors.exceptions.length === 0, errors.exceptions.slice(0, 3).join(' | '));
     check('zero failed requests and zero HTTP error responses', errors.failed.length === 0 && errors.badStatus.length === 0, [...errors.failed, ...errors.badStatus].slice(0, 3).join(' | '));

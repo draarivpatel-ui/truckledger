@@ -6,6 +6,27 @@
 
 An offline workbench that helps a food truck owner answer four questions before a shift: does each menu item earn its place, how many orders pay the day's bills, how much prepped food will end up in the bin, and is the truck ready to pass a health check.
 
+**The problem it solves:** most food trucks price the menu, plan the cash and check temperatures in separate spreadsheets, so a losing item, a shift that runs out of cash or a danger-zone reading shows up only after it has cost money. That sentence sits above the fold on the page, next to a **Run 30s Judge Demo** button.
+
+![TruckLedger above the fold: the problem statement, the Run 30s Judge Demo button and the shift summary](docs/og-preview.png)
+
+## Run 30s Judge Demo
+
+Press **Run 30s Judge Demo** once. For 30 seconds the page edits its own live scenario in six steps and prints each result into a **Live proof** card (`aria-live="polite"`, so a screen reader hears each new line). Nothing is prerecorded: every sentence is computed by the same engines the panels, the CSV and the print sheet use, just before and just after each edit, and the edited field and the summary tiles flash so you can see the cause and the effect.
+
+| Step | Tab | What it does |
+| --- | --- | --- |
+| 1 | Menu economics | Counts Stars and Dogs and names the item with the highest contribution. |
+| 2 | Menu economics | Raises the price of the weakest item by `$0.50` and shows its new contribution and the new break-even order count. |
+| 3 | Shift and stress test | Finds the first shift where cash runs out and raises starting cash to the next ten dollars that covers it. |
+| 4 | Prep and waste | Compares one batch with two waves: pounds, spoilage dollars and the estimated CO2e avoided. |
+| 5 | FDA safety | Moves the first failing holding or cooking reading to its Food Code limit and shows the fix list shrink. |
+| 6 | (your tab) | Puts your scenario back exactly as it was. |
+
+The steps adapt to the scenario on screen: a truck with no cash shortfall keeps its starting cash and says so, and a truck with nothing failing reports the count that remains. Press the button again to stop early. Switching language while the card is open retranslates every line, because a run is a pure function of the scenario it started from.
+
+![The demo on its safety step, with five proof lines and the edited summary tiles](docs/screenshot-demo.png)
+
 It is one static page with plain HTML, CSS and JavaScript modules. It has no dependencies, makes no network requests and uses no external fonts or scripts. Everything you type stays in your browser and in the URL. It runs in English and Spanish.
 
 > Educational planning tool citing FDA Food Code 2022 baselines. Local county and city health ordinances supersede it; it is not legal advice or an inspection certification. The four presets are synthetic, illustrative numbers, not data from a real business.
@@ -81,6 +102,10 @@ All four presets are synthetic and illustrative.
 
 Rows from a preset are stored by stable ID, so switching language translates them, and deleting a row never leaves a mix of English and Spanish. A row you rename keeps your text.
 
+![The full desktop workbench on the Menu economics tab](docs/screenshot-overview.png)
+
+![The phone layout at 390 px wide](docs/screenshot-mobile.png)
+
 ## Security and data handling
 
 - **Strict numbers.** Fields accept only plain decimals: digits, an optional minus sign and one period. Exponents (`1e7`), hex (`0x10`), `Infinity`, `NaN`, a leading plus, commas, spaces and trailing junk are all refused. The field shows the reason and keeps its last good value.
@@ -103,6 +128,7 @@ Add `?selftest=1` to the URL, or press **Self-test**, to run 15 deterministic en
 ```sh
 npm test          # node --test --test-concurrency=1
 npm run audit     # node tests/browser-audit.mjs (needs Google Chrome; set CHROME_PATH elsewhere)
+npm run shots     # node tools/shots.mjs re-captures the screenshots in docs/ (needs Google Chrome)
 ```
 
 The browser audit:
@@ -114,12 +140,13 @@ The browser audit:
 - **Exports and import:** it checks that a CSV of hostile names is neutralized and matches the on-screen numbers. It checks the JSON download, and it refuses `__proto__` and `Infinity` imports with a Spanish reason.
 - **Print:** it requires 10 of 10 tagged one-page US Letter PDFs (4 presets x EN and ES, plus the max-range case in EN and ES). Each must have the correct synthetic or user-data footer.
 - **Errors:** it allows zero console errors, zero page errors and zero network errors.
+- **Judge demo:** it checks that the problem statement, the demo button and the summary tiles are above the fold at 1440x900 and 390x844, then clicks the real button. Each of the six lines in the proof card must equal a replay of `js/demo.mjs` in Node, the run must take about 30 seconds, the edited price field and break-even tile must show the engine's values mid-run, and the URL hash and open tab must be back byte for byte afterwards. It also checks the open card for overflow, 44 px targets and contrast at 1440x900 and 320x568, retranslates the finished card into Spanish, and stops a Spanish run early.
 
 | Count | Value |
 | --- | --- |
-| Unit tests | 109 |
-| Unit test files | 7 |
-| Browser audit checks | 234 |
+| Unit tests | 120 |
+| Unit test files | 8 |
+| Browser audit checks | 246 |
 
 `tests/readme-count.test.mjs` checks the first two rows against a real TAP run, and the browser audit checks the third.
 

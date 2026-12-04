@@ -11,6 +11,7 @@ import { toCSV, buildReport, cellScreen, money, pct, int, dec } from './export.m
 import { matrixChart, cashChart, wasteChart, esc } from './charts.mjs';
 import { makeT } from './i18n.mjs';
 import { runSelfTest } from './selftest.mjs';
+import { createDemo, DEMO_STEP_MS, DEMO_STEPS } from './demo.mjs';
 
 let state = parseHash(location.hash).state;
 let t = makeT(state.lang);
@@ -409,6 +410,134 @@ function updateOutputs() {
   window.TruckLedger = { state, analysis: a };
 }
 
+// ---------- judge demo ----------
+// Each step edits the live scenario through the same engines the panels use, then one line is
+// appended to the aria-live card. While a run is in progress the card is only appended to, so a
+// screen reader hears the new line alone. A run is a pure function of the scenario it started
+// from, so the card keeps that scenario and rebuilds its lines in the current language. The last
+// step puts the original scenario back.
+let demoRun = null;
+let demoOrigin = null;
+let demoCount = 0;
+let demoStopped = false;
+
+function demoLine(entry) {
+  const li = document.createElement('li');
+  const k = document.createElement('span');
+  k.className = 'num';
+  k.setAttribute('aria-hidden', 'true');
+  k.textContent = String(entry.n);
+  const body = document.createElement('div');
+  const name = document.createElement('p');
+  name.className = 'demo-name';
+  name.textContent = entry.name;
+  const text = document.createElement('p');
+  text.className = 'demo-text';
+  text.textContent = entry.text.map((part) => t(part.key, part.vars)).join(' ');
+  body.append(name, text);
+  li.append(k, body);
+  return li;
+}
+
+function renderDemoCard() {
+  const list = $('#demo-log');
+  if (!list || !demoOrigin) return;
+  const replay = createDemo(demoOrigin);
+  const lines = [];
+  for (let i = 0; i < demoCount; i += 1) lines.push(replay.step(t));
+  if (demoStopped) lines.push({ n: demoCount, name: t('demo.stopped.name'), text: [{ key: 'demo.stopped.text' }] });
+  list.replaceChildren(...lines.map(demoLine));
+  list.lastElementChild.classList.add('is-now');
+  $('#demo-count').textContent = t('demo.count', { n: lines.length, m: DEMO_STEPS });
+}
+
+function pushDemoLine(entry) {
+  const list = $('#demo-log');
+  for (const li of list.children) li.classList.remove('is-now');
+  const li = demoLine(entry);
+  li.classList.add('is-now');
+  list.append(li);
+  $('#demo-count').textContent = t('demo.count', { n: entry.n, m: DEMO_STEPS });
+}
+
+function syncDemoButton() {
+  const running = Boolean(demoRun);
+  $('#btn-demo').textContent = t(running ? 'btn.demoStop' : 'btn.demo');
+  document.documentElement.dataset.demo = running ? 'running' : demoOrigin ? 'done' : 'idle';
+}
+
+// A different scenario replaces the page: the old proof no longer describes it.
+function resetDemoCard() {
+  demoOrigin = null;
+  demoCount = 0;
+  demoStopped = false;
+  const card = $('#demo-card');
+  card.hidden = true;
+  $('#demo-log').replaceChildren();
+  $('#demo-count').textContent = '';
+}
+
+function flash(el) {
+  if (!el) return;
+  el.classList.remove('demo-flash');
+  void el.offsetWidth;
+  el.classList.add('demo-flash');
+  setTimeout(() => el.classList.remove('demo-flash'), 2400);
+}
+
+function stepDemo() {
+  const run = demoRun;
+  if (!run) return;
+  const step = run.demo.step(t);
+  run.n = step.n;
+  demoCount = step.n;
+  if (step.restore) {
+    // The full render draws every line so far, including this one.
+    state = run.snapshot;
+    renderAll();
+  } else {
+    state = run.demo.state;
+    for (const p of step.changed) {
+      const input = document.getElementById(idFor(p));
+      if (input) input.value = inputValue(ruleAt(p), getIn(p));
+      flash(input);
+    }
+    setTab(step.tab);
+    updateOutputs();
+    for (const tile of $$('.kpi')) flash(tile);
+    pushDemoLine(step);
+  }
+  scheduleHash();
+  if (run.demo.done) demoRun = null;
+  else run.timer = setTimeout(stepDemo, DEMO_STEP_MS);
+  syncDemoButton();
+}
+
+function startDemo() {
+  clearTimeout(demoRun?.timer);
+  demoRun = { demo: createDemo(state), snapshot: state, n: 0, timer: null };
+  demoOrigin = structuredClone(state);
+  demoCount = 0;
+  demoStopped = false;
+  $('#demo-log').replaceChildren();
+  $('#demo-card').hidden = false;
+  syncDemoButton();
+  stepDemo();
+}
+
+// Ends a run early and puts the original scenario back.
+function stopDemo() {
+  const run = demoRun;
+  if (!run) return;
+  clearTimeout(run.timer);
+  demoRun = null;
+  demoStopped = true;
+  state = run.snapshot;
+  renderAll();
+  scheduleHash();
+  syncDemoButton();
+}
+
 // ---------- full render ----------
 function renderStatic() {
   document.documentElement.lang = state.lang;
@@ -427,6 +556,8 @@ function renderStatic() {
   name.placeholder = t(`preset.${state.preset}`);
   syncTabs();
   renderStatus();
+  renderDemoCard();
+  syncDemoButton();
 }
 
 function syncTabs() {
@@ -589,6 +720,8 @@ async function importFile(file) {
   try {
     if (file.size > IMPORT_MAX_BYTES) throw new ImportError('imp.size');
     const next = importScenario(await file.text());
+    stopDemo();
+    resetDemoCard();
     state = next;
     renderAll();
     scheduleHash();
@@ -634,6 +767,8 @@ function bind() {
   $('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });
   $('#preset-select').addEventListener('change', (e) => {
     if (!PRESET_IDS.includes(e.target.value)) return;
+    stopDemo();
+    resetDemoCard();
     const tab = state.tab;
     state = presetState(e.target.value, state.lang);
     state.tab = tab;
@@ -641,7 +776,8 @@ function bind() {
     renderAll();
     scheduleHash();
   });
-  for (const b of $$('.seg-btn')) b.addEventListener('click', () => { state.lang = b.dataset.lang; renderAll(); scheduleHash(); });
+  for (const b of $$('.seg-btn')) b.addEventListener('click', () => { stopDemo(); state.lang = b.dataset.lang; renderAll(); scheduleHash(); });
+  $('#btn-demo').addEventListener('click', () => { if (demoRun) stopDemo(); else startDemo(); });
   $('#btn-csv').addEventListener('click', () => { download(`truckledger-${state.preset}-${state.lang}.csv`, 'text/csv;charset=utf-8', toCSV(state, t)); status('status.csv'); });
   $('#btn-json').addEventListener('click', () => { download('truckledger-scenario.json', 'application/json', exportScenario(state)); status('status.json'); });
   $('#btn-import').addEventListener('click', () => $('#import-file').click());
@@ -652,6 +788,8 @@ function bind() {
   window.addEventListener('hashchange', () => {
     const parsed = parseHash(location.hash);
     if (!parsed.fromHash) return;
+    stopDemo();
+    resetDemoCard();
     state = parsed.state;
     renderAll();
   });
