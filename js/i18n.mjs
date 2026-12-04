@@ -4,7 +4,7 @@
 const ROWS = [
   ['app.title', 'TruckLedger', 'TruckLedger'],
   ['doc.title', 'TruckLedger: food truck unit economics, prep waste and FDA safety', 'TruckLedger: economía de unidad, desperdicio de preparación y seguridad FDA para camiones de comida'],
-  ['doc.desc', 'Offline workbench for food truck menu margins, break-even, prep waste and FDA Food Code 2022 safety checks.', 'Banco de trabajo sin conexión para márgenes del menú, punto de equilibrio, desperdicio y controles de seguridad del Código de Alimentos FDA 2022.'],
+  ['doc.desc', 'Offline food truck workbench for menu margins, break-even cash flow, prep waste reduction, and FDA Food Code 2022 safety checks in English and Spanish.', 'Banco de trabajo sin conexión para márgenes del menú, flujo de caja de equilibrio, reducción de desperdicio y controles del Código de Alimentos FDA 2022 en inglés y español.'],
   ['skip', 'Skip to main content', 'Saltar al contenido principal'],
   ['lang.group', 'Language', 'Idioma'],
   ['lang.en', 'English', 'Inglés'],

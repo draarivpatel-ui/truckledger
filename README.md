@@ -1,12 +1,16 @@
 # TruckLedger
 
+**Live demo:** [https://aariv.xyz/truckledger/](https://aariv.xyz/truckledger/)
+
+**Devpost submission guide:** [DEVPOST_SUBMISSION.md](DEVPOST_SUBMISSION.md)
+
 An offline workbench that helps a food truck owner answer four questions before a shift: does each menu item earn its place, how many orders pay the day's bills, how much prepped food will end up in the bin, and is the truck ready to pass a health check.
 
 It is one static page with plain HTML, CSS and JavaScript modules. It has no dependencies, makes no network requests and uses no external fonts or scripts. Everything you type stays in your browser and in the URL. It runs in English and Spanish.
 
 > Educational planning tool citing FDA Food Code 2022 baselines. Local county and city health ordinances supersede it; it is not legal advice or an inspection certification. The four presets are synthetic, illustrative numbers, not data from a real business.
 
-## Run it
+## Quick start
 
 ```sh
 node tools/serve.mjs        # then open http://127.0.0.1:8737/
@@ -94,7 +98,7 @@ Rows from a preset are stored by stable ID, so switching language translates the
 
 Add `?selftest=1` to the URL, or press **Self-test**, to run 15 deterministic engine checks in the browser. They cover break-even rounding, infeasibility, the four classes, the shift-1 shortfall, holding, cooling and cooking boundaries, the 115% tank rule, waste savings, strict parsing, CSV neutralization, JSON refusal, hash round trips, emoji-safe cutting and language parity.
 
-## Tests
+## Verification
 
 ```sh
 npm test          # node --test --test-concurrency=1
